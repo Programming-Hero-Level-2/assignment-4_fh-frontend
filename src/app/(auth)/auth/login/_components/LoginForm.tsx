@@ -1,14 +1,15 @@
 'use client';
+import { AuthPromptLink } from '@/components/auth/AuthPromptLink';
 import { FormWrapper } from '@/components/shared/form';
-import { TextField } from '@/components/shared/form/TextField';
-import { Button } from '@/components/ui/button';
+import { loginUser } from '@/services/auth';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Lock, Mail } from 'lucide-react';
-import { useForm } from 'react-hook-form';
-import z from 'zod';
-import { QuickDemoCredential } from './QuickDemoCredential';
-import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import z from 'zod';
+import { LoginFormBody } from './LoginFormBody';
+import { QuickCredentials } from './QuickCredentials';
 
 const LoginFormSchema = z.object({
   email: z
@@ -20,12 +21,13 @@ const LoginFormSchema = z.object({
     .min(6, 'Password must be at least 6 characters'),
 });
 
-type LoginFormData = z.infer<typeof LoginFormSchema>;
+export type LoginFormType = z.infer<typeof LoginFormSchema>;
 
 export const LoginForm = () => {
   const router = useRouter();
+  const [isLoading, setIsLoading] = useState(false);
 
-  const form = useForm<LoginFormData>({
+  const form = useForm<LoginFormType>({
     resolver: zodResolver(LoginFormSchema),
     defaultValues: {
       email: '',
@@ -33,57 +35,55 @@ export const LoginForm = () => {
     },
   });
 
-  const fillDemo = (email: string, password: string) => {
-    form.setValue('email', email);
-    form.setValue('password', password);
+  const fillDemo = ({ email, password }: LoginFormType) => {
+    form.setValue('email', email, { shouldDirty: true, shouldTouch: true });
+    form.setValue('password', password, {
+      shouldDirty: true,
+      shouldTouch: true,
+    });
   };
 
-  const handleSubmit = async (data: LoginFormData) => {
-    console.log('Form submitted:', data);
-
+  const handleSubmit = async (data: LoginFormType) => {
     try {
-      form.reset();
-      toast.success('Login successful');
-      router.push('/', { scroll: false });
+      setIsLoading(true);
+      const response = await loginUser({
+        email: data.email,
+        password: data.password,
+      });
+
+      if (response.success) {
+        form.reset();
+        toast.success('Login successful');
+        router.push('/', { scroll: false });
+      }
     } catch (error) {
       console.log(error);
       toast.error('Login failed. Please check your credentials and try again.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* Quick Demo Logins */}
-      <QuickDemoCredential fillDemo={fillDemo} />
-
-      <FormWrapper
-        form={form}
-        onSubmit={() => form.handleSubmit(handleSubmit)}
-        className="space-y-4"
-      >
-        <TextField
-          control={form.control}
-          name="email"
-          label="Email Address"
-          placeholder="Enter your email"
-          Icon={Mail}
-        />
-        <TextField
-          control={form.control}
-          name="password"
-          label="Password"
-          placeholder="Enter your password"
-          type="password"
-          Icon={Lock}
-        />
-        <Button
-          type="submit"
-          className="w-full cursor-pointer h-11 bg-primary hover:bg-primary/90 text-white rounded-xl font-semibold"
-          disabled={form.formState.isSubmitting || !form.formState.isDirty}
-        >
-          Sign In
-        </Button>
+      <QuickCredentials setCredentials={fillDemo} />
+      <FormWrapper form={form} onSubmit={handleSubmit} className="space-y-4">
+        <LoginFormBody isLoading={isLoading} />
       </FormWrapper>
+
+      <div className="space-y-2">
+        <AuthPromptLink
+          question="Don't have an account?"
+          linkText="Sign up"
+          href="/auth/register"
+        />
+
+        <AuthPromptLink
+          question="Restaurant owner?"
+          linkText="Apply here"
+          href="/auth/provider-signup"
+        />
+      </div>
     </div>
   );
 };
