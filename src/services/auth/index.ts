@@ -1,6 +1,9 @@
+'use server';
 import { RegisterFormType } from '@/app/(auth)/auth/register/_components/RegisterForm';
 import { ProviderSignupFormType } from '@/app/(auth)/auth/provider-signup/_components/ProviderSignupForm';
 import { LoginResponse, RegisterResponse } from '@/types/auth';
+import { cookies } from 'next/headers';
+import { jwtDecode } from 'jwt-decode';
 
 const AUTH_API_BASE_URL = `${process.env.NEXT_PUBLIC_BASE_URL}/auth`;
 
@@ -34,6 +37,7 @@ export const loginUser = async (data: { email: string; password: string }) => {
       headers: {
         'Content-Type': 'application/json',
       },
+      credentials: 'include',
       body: JSON.stringify(data),
     });
 
@@ -75,4 +79,21 @@ export const registerProvider = async (data: ProviderSignupFormType) => {
     console.error('Error registering provider:', error);
     throw error;
   }
+};
+
+export async function getCurrentUser(): Promise<{
+  userId: string;
+  role: string;
+} | null> {
+  const storeCookie = await cookies();
+  const token = storeCookie.get('token')?.value;
+
+  if (!token) return null;
+
+  return jwtDecode(token);
+}
+
+export const logout = async () => {
+  const storeCookie = await cookies();
+  storeCookie.delete('token');
 };
