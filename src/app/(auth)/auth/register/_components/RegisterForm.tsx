@@ -1,16 +1,14 @@
 'use client';
-import { CheckboxField, FormWrapper } from '@/components/shared/form';
-import { TextField } from '@/components/shared/form/TextField';
-import { Button } from '@/components/ui/button';
-import { FormMessage } from '@/components/ui/form';
-import { Label } from '@/components/ui/label';
+import { AuthPromptLink } from '@/components/auth/AuthPromptLink';
+import { FormWrapper } from '@/components/shared/form';
+import { registerUser } from '@/services/auth';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Lock, Mail, User } from 'lucide-react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useForm, useWatch } from 'react-hook-form';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import z from 'zod';
+import { RegisterFormBody } from './RegisterFormBody';
 
 const RegisterFormSchema = z.object({
   name: z
@@ -29,12 +27,13 @@ const RegisterFormSchema = z.object({
   }),
 });
 
-type RegisterFormData = z.infer<typeof RegisterFormSchema>;
+export type RegisterFormType = z.infer<typeof RegisterFormSchema>;
 
 export const RegisterForm = () => {
+  const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
-  const form = useForm<RegisterFormData>({
+  const form = useForm<RegisterFormType>({
     resolver: zodResolver(RegisterFormSchema),
     defaultValues: {
       name: '',
@@ -44,88 +43,47 @@ export const RegisterForm = () => {
     },
   });
 
-  const terms = useWatch({
-    control: form.control,
-    name: 'terms',
-  });
-
-  const handleSubmit = async (data: RegisterFormData) => {
-    console.log('Form submitted:', data);
-
+  const handleSubmit = async (data: RegisterFormType) => {
     try {
-      form.reset();
-      toast.success(
-        'Register successful, please log in with your new credentials',
-      );
-      router.push('/auth/login', { scroll: false });
+      setIsLoading(true);
+      const response = await registerUser({
+        name: data.name,
+        email: data.email,
+        password: data.password,
+      });
+
+      if (response.success) {
+        form.reset();
+        toast.success(
+          'Register successful, please log in with your new credentials',
+        );
+        router.push('/auth/login', { scroll: false });
+      }
     } catch (error) {
       console.log(error);
-      toast.error(
-        'Registration failed. Please check your information and try again.',
-      );
+      toast.error('Registration failed. Please try again.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
-    <FormWrapper
-      form={form}
-      onSubmit={() => form.handleSubmit(handleSubmit)}
-      className="space-y-4"
-    >
-      <TextField
-        control={form.control}
-        name="name"
-        label="Full Name"
-        placeholder="Enter your name"
-        Icon={User}
-      />
-      <TextField
-        control={form.control}
-        name="email"
-        label="Email Address"
-        placeholder="Enter your email"
-        Icon={Mail}
-      />
-      <TextField
-        control={form.control}
-        name="password"
-        label="Password"
-        placeholder="Enter your password"
-        type="password"
-        Icon={Lock}
-      />
+    <FormWrapper form={form} onSubmit={handleSubmit} className="space-y-6">
+      <RegisterFormBody isLoading={isLoading} />
 
-      {/* Terms */}
-      <div className="flex items-center">
-        <CheckboxField control={form.control} name="terms" />
-        <Label
-          htmlFor="terms"
-          className="text-sm text-muted-foreground cursor-pointer leading-relaxed"
-        >
-          I agree to FoodHub&apos;s{' '}
-          <Link href="#" className="text-primary hover:underline">
-            Terms of Service
-          </Link>{' '}
-          and{' '}
-          <Link href="#" className="text-primary hover:underline">
-            Privacy Policy
-          </Link>
-        </Label>
+      <div className="space-y-2">
+        <AuthPromptLink
+          question="Already have an account?"
+          linkText="Sign in"
+          href="/auth/login"
+        />
+
+        <AuthPromptLink
+          question="Restaurant owner?"
+          linkText="Apply here"
+          href="/auth/provider-signup"
+        />
       </div>
-
-      {form.formState.errors.terms && (
-        <FormMessage className="text-xs text-destructive">
-          {form.formState.errors.terms.message}
-        </FormMessage>
-      )}
-
-      <Button
-        type="submit"
-        className="w-full cursor-pointer h-11 bg-primary hover:bg-primary/90 text-white rounded-xl font-semibold"
-        disabled={!terms}
-      >
-        Create Account
-      </Button>
     </FormWrapper>
   );
 };
