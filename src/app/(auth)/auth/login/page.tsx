@@ -1,4 +1,4 @@
-import { AuthFormLayout } from '@/components/auth/AuthFormLayout';
+import { AuthFormLayout } from '@/components/modules/auth/AuthFormLayout';
 import { LoginForm } from './_components/LoginForm';
 
 export default function LoginPage() {

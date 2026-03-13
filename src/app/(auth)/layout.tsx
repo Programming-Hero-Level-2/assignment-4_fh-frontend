@@ -1,5 +1,5 @@
-import { AuthBrandPanel } from '@/components/auth/AuthBrandPanel';
-import { AuthFormPanel } from '@/components/auth/AuthFormPanel';
+import { AuthBrandPanel } from '@/components/modules/auth/AuthBrandPanel';
+import { AuthFormPanel } from '@/components/modules/auth/AuthFormPanel';
 
 export default function AuthLayout({
   children,

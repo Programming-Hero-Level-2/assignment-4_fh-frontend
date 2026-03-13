@@ -1,4 +1,4 @@
-import { AuthFormLayout } from '@/components/auth/AuthFormLayout';
+import { AuthFormLayout } from '@/components/modules/auth/AuthFormLayout';
 import { ProviderSignupForm } from './_components/ProviderSignupForm';
 
 export default function ProviderSignupPage() {

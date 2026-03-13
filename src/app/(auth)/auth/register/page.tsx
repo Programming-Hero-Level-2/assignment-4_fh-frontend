@@ -1,4 +1,4 @@
-import { AuthFormLayout } from '@/components/auth/AuthFormLayout';
+import { AuthFormLayout } from '@/components/modules/auth/AuthFormLayout';
 import { RegisterForm } from './_components/RegisterForm';
 
 export default function RegisterPage() {

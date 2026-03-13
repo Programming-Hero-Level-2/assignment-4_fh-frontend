@@ -1,5 +1,5 @@
 'use client';
-import { AuthPromptLink } from '@/components/auth/AuthPromptLink';
+import { AuthPromptLink } from '@/components/modules/auth/AuthPromptLink';
 import { FormWrapper } from '@/components/shared/form';
 import { loginUser } from '@/services/auth';
 import { zodResolver } from '@hookform/resolvers/zod';
