@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ShoppingCart,
@@ -7,9 +8,12 @@ import {
   Search,
   ChevronDown,
   UtensilsCrossed,
+  Loader2,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useHomeFilterQueryParams } from '@/hooks/use-home-filter-query-params';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,9 +29,28 @@ import { useCart } from '@/store/cart-context';
 
 export function Header() {
   const { totalItems, toggleCart } = useCart();
+  const { isFiltering, search, handleSearchChange } =
+    useHomeFilterQueryParams();
+  const [localSearch, setLocalSearch] = useState(search);
+
+  // Debounce search updates (300ms delay)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (localSearch !== search) {
+        handleSearchChange(localSearch);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [localSearch, search, handleSearchChange]);
+
+  const handleClear = () => {
+    setLocalSearch('');
+    handleSearchChange('');
+  };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/60 transition-colors">
+    <header className="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur-md supports-backdrop-filter:bg-background/60 transition-colors">
       <Container>
         <div className="flex h-16 items-center gap-4">
           {/* Logo */}
@@ -35,11 +58,26 @@ export function Header() {
 
           {/* Search Bar */}
           <div className="relative hidden flex-1 md:flex max-w-xl">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            {isFiltering ? (
+              <Loader2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none animate-spin" />
+            ) : (
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            )}
             <Input
+              value={localSearch}
+              onChange={(event) => setLocalSearch(event.target.value)}
               placeholder="Search restaurants, cuisines..."
-              className="pl-9 h-9 rounded-full border-border bg-muted/50 focus-visible:bg-background transition-colors"
+              className="pl-9 pr-9 h-9 rounded-full border-border bg-muted/50 focus-visible:bg-background transition-colors"
             />
+            {localSearch && (
+              <button
+                onClick={handleClear}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
           {/* Right Actions */}
@@ -63,6 +101,15 @@ export function Header() {
                 <UtensilsCrossed className="h-4 w-4" />
                 <span className="text-xs font-medium">Partner</span>
               </Link>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              className="hidden md:inline-flex"
+              asChild
+            >
+              <Link href="/provider?createProfile=1">Test Provider Setup</Link>
             </Button>
 
             {/* Cart */}

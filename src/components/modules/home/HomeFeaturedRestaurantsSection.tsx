@@ -4,8 +4,6 @@ import { getFeaturedRestaurants } from '@/services/provider';
 export const HomeFeaturedRestaurantsSection = async () => {
   const featuredRestaurants = await getFeaturedRestaurants({});
 
-  console.log('Fetched featured restaurants:>>', featuredRestaurants);
-
   if (featuredRestaurants?.providers.length === 0) {
     return null;
   }
@@ -14,7 +12,7 @@ export const HomeFeaturedRestaurantsSection = async () => {
     <section className="mb-10 border-b pb-10">
       <div className="mb-5">
         <h2 className="text-xl font-bold text-foreground">
-          ⭐ Featured Restaurants
+          Featured Restaurants
         </h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
           Hand-picked favourites near you

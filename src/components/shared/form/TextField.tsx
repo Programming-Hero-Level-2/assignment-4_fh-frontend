@@ -12,11 +12,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { Eye, EyeOff, LucideProps } from 'lucide-react';
 import { ComponentType, useState } from 'react';
-import {
-  FieldPath,
-  FieldValues,
-  useFormContext
-} from 'react-hook-form';
+import { FieldPath, FieldValues, useFormContext } from 'react-hook-form';
 
 interface TextFieldProps<T extends FieldValues> {
   label?: string;
@@ -67,7 +63,11 @@ export const TextField = <T extends FieldValues>({
                 type={type === 'password' && showPassword ? 'text' : type}
                 placeholder={placeholder}
                 disabled={disabled}
-                className={cn('pl-9 h-11 rounded-xl', inputClassName)}
+                className={cn(
+                  'h-11 rounded-xl',
+                  Icon && 'pl-9 ',
+                  inputClassName,
+                )}
                 aria-describedby={error ? `${name}-error` : undefined}
               />
 

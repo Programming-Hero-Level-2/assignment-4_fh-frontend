@@ -9,7 +9,12 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
-import { FieldPath, FieldValues, useFormContext } from 'react-hook-form';
+import {
+  Control,
+  FieldPath,
+  FieldValues,
+  useFormContext,
+} from 'react-hook-form';
 
 interface TextareaFieldProps<T extends FieldValues> {
   label?: string;
@@ -20,6 +25,7 @@ interface TextareaFieldProps<T extends FieldValues> {
   className?: string;
   textareaClassName?: string;
   name: FieldPath<T>;
+  control?: Control<T>;
 }
 
 export const TextareaField = <T extends FieldValues>({
@@ -31,12 +37,15 @@ export const TextareaField = <T extends FieldValues>({
   className,
   textareaClassName,
   name,
+  control,
 }: TextareaFieldProps<T>) => {
-  const { control } = useFormContext();
+  const form = useFormContext<T>();
+  const formControl = control ?? form.control;
+
   return (
     <FormField
       name={name}
-      control={control}
+      control={formControl}
       render={({ field, fieldState: { error } }) => (
         <FormItem className={className}>
           {label && (

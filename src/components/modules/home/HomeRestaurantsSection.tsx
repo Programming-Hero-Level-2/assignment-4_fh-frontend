@@ -1,30 +1,34 @@
 'use client';
-import { Pagination } from '@/components/customer/Pagination';
 import { RestaurantCard } from '@/components/customer/RestaurantCard';
 import { HomeMobileFiltersSheet } from '@/components/modules/home/HomeMobileFiltersSheet';
 import { HomeRestaurantsEmptyState } from '@/components/modules/home/HomeRestaurantsEmptyState';
-import { useHomeRestaurantFilters } from '@/hooks/use-home-restaurant-filters';
-import { HOME_CATEGORIES } from './home.constants';
 import { getRestaurants } from '@/services/provider';
+import { HOME_CATEGORIES } from './home.constants';
+import type { PaginationType } from '@/types';
+import { Pagination } from '@/components/customer/Pagination';
+import { usePagination } from '@/hooks/use-pagination';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Suspense } from 'react';
 
 interface HomeRestaurantsSectionProps {
   restaurants: Awaited<ReturnType<typeof getRestaurants>>['providers'];
+  restaurantsPagination: PaginationType;
+  cuisineWithPagination: {
+    cuisines: string[];
+    pagination: PaginationType;
+  };
 }
-
 export const HomeRestaurantsSection = ({
   restaurants,
+  restaurantsPagination,
+  cuisineWithPagination,
 }: HomeRestaurantsSectionProps) => {
-  const {
-    filters,
-    currentPage,
-    totalPages,
-    filteredRestaurantsCount,
-    paginatedRestaurants,
-    handlePageChange,
-  } = useHomeRestaurantFilters();
+  const filters = { category: [] };
 
-  const isLoading = restaurants === undefined;
-  console.log('HomeRestaurantsSection - restaurants prop:', restaurants);
+  const { totalPages, currentPage, handlePageChange } = usePagination(
+    restaurantsPagination,
+  );
+
   const heading =
     filters.category.length > 0
       ? `${filters.category
@@ -42,15 +46,15 @@ export const HomeRestaurantsSection = ({
         <div>
           <h2 className="text-xl font-bold text-foreground">{heading}</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            {filteredRestaurantsCount} restaurant
-            {filteredRestaurantsCount !== 1 ? 's' : ''} found
+            {restaurants.length} restaurant
+            {restaurants.length !== 1 ? 's' : ''} found
           </p>
         </div>
 
-        <HomeMobileFiltersSheet />
+        <HomeMobileFiltersSheet cuisineWithPagination={cuisineWithPagination} />
       </div>
 
-      {isLoading ? (
+      {cuisineWithPagination.pagination.totalItems === 0 ? (
         <HomeRestaurantsEmptyState />
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">

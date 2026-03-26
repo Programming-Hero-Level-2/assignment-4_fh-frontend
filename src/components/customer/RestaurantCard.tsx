@@ -2,24 +2,23 @@ import Link from 'next/link';
 import { Star, Clock, Truck, Leaf } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
-import { Restaurant } from '@/types/provider';
 import { cn } from '@/lib/utils';
 
 interface RestaurantCardProps {
-  restaurant: Pick<
-    Restaurant,
-    | 'id'
-    | 'name'
-    | 'slug'
-    | 'cover'
-    | 'cuisines'
-    | 'deliveryTime'
-    | 'openingHours'
-    | 'closingHours'
-    | 'deliveryFee'
-    | 'isVeg'
-    | 'isOpen'
-  >;
+  restaurant: {
+    id: string;
+    name: string;
+    slug: string;
+    cover?: string | null;
+    cuisines: string[];
+    deliveryTime: string | number;
+    deliveryFee: number;
+    isOpen: boolean;
+    isVeg?: boolean;
+    openingHours?: string;
+    closingHours?: string;
+    minimumOrder?: number;
+  };
 }
 
 export function RestaurantCard({ restaurant }: RestaurantCardProps) {
@@ -35,7 +34,10 @@ export function RestaurantCard({ restaurant }: RestaurantCardProps) {
           <Image
             width={300}
             height={300}
-            src={restaurant.cover ?? ''}
+            src={
+              restaurant.cover ??
+              'https://via.placeholder.com/300?text=No+Image'
+            }
             alt={restaurant.name}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             loading="lazy"

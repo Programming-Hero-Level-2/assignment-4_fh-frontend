@@ -18,17 +18,20 @@ import {
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
+  Control,
   FieldPath,
   FieldValues,
-  useFormContext
+  useFormContext,
 } from 'react-hook-form';
+
+type MultiSelectOption = string | { label: string; value: string };
 
 interface MultiSelectFieldProps<T extends FieldValues> {
   label?: string;
   placeholder?: string;
   description?: string;
   disabled?: boolean;
-  options: string[];
+  options: MultiSelectOption[];
   className?: string;
   name: FieldPath<T>;
 }
@@ -42,7 +45,11 @@ export const MultiSelectField = <T extends FieldValues>({
   className,
   name,
 }: MultiSelectFieldProps<T>) => {
-  const { control } = useFormContext();
+  const { control } = useFormContext<T>();
+
+  const normalizedOptions = options.map((option) =>
+    typeof option === 'string' ? { label: option, value: option } : option,
+  );
 
   return (
     <FormField
@@ -53,6 +60,14 @@ export const MultiSelectField = <T extends FieldValues>({
           const [selectedValues, setSelectedValues] = useState<string[]>(
             field.value || [],
           );
+
+          const selectedOptions = selectedValues.map((value) => {
+            const matchedOption = normalizedOptions.find(
+              (option) => option.value === value,
+            );
+
+            return matchedOption ?? { label: value, value };
+          });
 
           useEffect(() => {
             setSelectedValues(field.value || []);
@@ -73,8 +88,8 @@ export const MultiSelectField = <T extends FieldValues>({
             field.onChange(updated);
           };
 
-          const availableOptions = options.filter(
-            (opt) => !selectedValues.includes(opt),
+          const availableOptions = normalizedOptions.filter(
+            (opt) => !selectedValues.includes(opt.value),
           );
 
           return (
@@ -86,7 +101,7 @@ export const MultiSelectField = <T extends FieldValues>({
                 }}
                 disabled={disabled}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="w-full cursor-pointer">
                   <SelectValue placeholder={placeholder} />
                 </SelectTrigger>
                 <SelectContent>
@@ -96,8 +111,12 @@ export const MultiSelectField = <T extends FieldValues>({
                     </div>
                   ) : (
                     availableOptions.map((option) => (
-                      <SelectItem key={option} value={option}>
-                        {option}
+                      <SelectItem
+                        className="cursor-pointer"
+                        key={option.value}
+                        value={option.value}
+                      >
+                        {option.label}
                       </SelectItem>
                     ))
                   )}
@@ -106,17 +125,17 @@ export const MultiSelectField = <T extends FieldValues>({
 
               {selectedValues.length > 0 && (
                 <div className="flex flex-wrap gap-2">
-                  {selectedValues.map((value) => (
+                  {selectedOptions.map((option) => (
                     <span
-                      key={value}
+                      key={option.value}
                       className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary border border-primary/20"
                     >
-                      {value}
+                      {option.label}
                       <button
                         type="button"
-                        onClick={() => removeValue(value)}
+                        onClick={() => removeValue(option.value)}
                         disabled={disabled}
-                        className="hover:bg-primary/20 rounded-full p-0.5 transition disabled:opacity-50"
+                        className="hover:bg-primary/20 cursor-pointer rounded-full p-0.5 transition disabled:opacity-50"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>

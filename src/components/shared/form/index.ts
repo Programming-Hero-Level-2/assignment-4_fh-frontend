@@ -5,3 +5,4 @@ export { CheckboxField } from './CheckboxField';
 export { MultiSelectField } from './MultiSelectField';
 export { ImageUploadField } from './ImageUploadField';
 export { SwitchField } from './SwitchField';
+export { TextField } from './TextField';
