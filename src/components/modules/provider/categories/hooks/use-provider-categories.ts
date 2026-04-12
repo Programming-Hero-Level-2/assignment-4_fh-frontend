@@ -111,7 +111,7 @@ export const useProviderCategories = ({
           description: data.description || null,
         });
 
-        toast.success(`"${data.name}" category added`);
+        toast.success(`Category "${data.name}" created successfully.`);
         if (currentPage !== 1) {
           onPageChange(1);
         } else {
