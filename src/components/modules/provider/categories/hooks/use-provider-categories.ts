@@ -133,7 +133,7 @@ export const useProviderCategories = ({
           description: data.description || null,
         });
 
-        toast.success(`"${data.name}" updated`);
+        toast.success(`Category "${data.name}" updated successfully.`);
         refreshCategories();
       } catch (error) {
         console.error(error);
