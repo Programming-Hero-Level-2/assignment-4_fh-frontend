@@ -61,13 +61,17 @@ export const MultiSelectField = <T extends FieldValues>({
             field.value || [],
           );
 
-          const selectedOptions = selectedValues.map((value) => {
-            const matchedOption = normalizedOptions.find(
-              (option) => option.value === value,
-            );
+          const selectedOptions = selectedValues
+            .map((value) => {
+              const matchedOption = normalizedOptions.find(
+                (option) => option.value === value,
+              );
 
-            return matchedOption ?? { label: value, value };
-          });
+              return matchedOption;
+            })
+            .filter((option): option is { label: string; value: string } =>
+              Boolean(option),
+            );
 
           useEffect(() => {
             setSelectedValues(field.value || []);
