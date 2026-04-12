@@ -147,7 +147,7 @@ export const useProviderCategories = ({
     async (categoryId: string, categoryName: string) => {
       try {
         await deleteMealCategory(categoryId);
-        toast.success(`"${categoryName}" deleted`);
+        toast.success(`Category "${categoryName}" deleted successfully.`);
 
         const nextPage =
           categories.length === 1 && currentPage > 1
