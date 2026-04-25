@@ -1,4 +1,4 @@
-import { Pagination } from '@/types';
+import { PaginationType } from '@/types';
 
 export type R = {
   id: string;
@@ -48,10 +48,29 @@ export type Provider = {
   minimumOrder: number;
   cuisines: string[];
 };
+
+export type CreateProviderPayload = {
+  name: string;
+  isOpen?: boolean;
+  businessEmail?: string | null;
+  phone?: string | null;
+  bio?: string | null;
+  address: string;
+  logo?: string | null;
+  cover?: string | null;
+  openingHours: string;
+  closingHours: string;
+  isFeatured?: boolean;
+  deliveryFee: number;
+  deliveryTime: number;
+  minimumOrderAmount: number;
+  cuisineIds: string[];
+};
+
 export type RestaurantListResponse = {
   code: number;
   message: string;
   success: boolean;
   providers: Provider[];
-  pagination: Pagination;
+  pagination: PaginationType;
 };

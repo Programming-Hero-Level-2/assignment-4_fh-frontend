@@ -82,11 +82,6 @@ export function Header() {
 
           {/* Right Actions */}
           <div className="ml-auto flex items-center gap-1">
-            {/* Mobile Search */}
-            <Button variant="ghost" size="icon" className="h-9 w-9 md:hidden">
-              <Search className="h-4 w-4" />
-            </Button>
-
             {/* Theme Toggle */}
             <ThemeToggle />
 
@@ -173,6 +168,32 @@ export function Header() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+          </div>
+        </div>
+
+        {/* Mobile Search Bar */}
+        <div className="pb-3 md:hidden">
+          <div className="relative w-full">
+            {isFiltering ? (
+              <Loader2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+            ) : (
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            )}
+            <Input
+              value={localSearch}
+              onChange={(event) => setLocalSearch(event.target.value)}
+              placeholder="Search restaurants, cuisines..."
+              className="h-9 w-full rounded-full border-border bg-muted/50 pl-9 pr-9 focus-visible:bg-background transition-colors"
+            />
+            {localSearch && (
+              <button
+                onClick={handleClear}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
       </Container>

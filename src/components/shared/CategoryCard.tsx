@@ -44,39 +44,41 @@ export function CategoryCard({
   onToggle,
 }: CategoryCardProps) {
   return (
-    <div className="group rounded-2xl border bg-card p-5 flex flex-col gap-3 hover:shadow-md transition-shadow relative">
+    <div className="group relative flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/80 p-4 shadow-sm backdrop-blur-sm transition-all hover:border-primary/20 hover:shadow-md">
       {/* Hover action buttons – top-right */}
       <div className="absolute top-3 right-3 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
         <button
           onClick={onEdit}
-          className="h-7 w-7 rounded-lg bg-background border flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary transition-colors"
+          className="flex h-7 w-7 items-center justify-center rounded-lg border border-border/70 bg-background/90 text-muted-foreground transition-colors hover:border-primary/30 hover:text-primary"
         >
-          <Pencil className="h-3.5 w-3.5" />
+          <Pencil className="h-3.5 w-3.5 cursor-pointer" />
         </button>
         <button
           onClick={onDelete}
-          className="h-7 w-7 rounded-lg bg-background border flex items-center justify-center text-muted-foreground hover:text-destructive hover:border-destructive transition-colors"
+          className="flex h-7 w-7 items-center justify-center rounded-lg border border-border/70 bg-background/90 text-muted-foreground transition-colors hover:border-destructive/30 hover:text-destructive"
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 className="h-3.5 w-3.5 cursor-pointer" />
         </button>
       </div>
 
       {/* Top row: emoji + name + badges */}
       <div className="flex items-start gap-3">
-        <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center text-2xl shrink-0">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted text-xl">
           {emoji}
         </div>
         <div className="flex-1 min-w-0 pr-14">
-          <p className="font-semibold leading-tight truncate">{name}</p>
-          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+          <p className="truncate text-sm font-semibold leading-tight text-foreground">
+            {name}
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
               {countBadge}
             </span>
             <span
               className={cn(
-                'text-xs font-medium px-2 py-0.5 rounded-full',
+                'rounded-full px-2 py-0.5 text-xs font-medium',
                 isActive
-                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
+                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400'
                   : 'bg-muted text-muted-foreground',
               )}
             >
@@ -88,20 +90,20 @@ export function CategoryCard({
 
       {/* Description */}
       {description && (
-        <p className="text-xs text-muted-foreground line-clamp-2">
+        <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
           {description}
         </p>
       )}
 
       {/* Bottom toggle row */}
-      <div className="flex items-center justify-between pt-1 border-t mt-auto">
+      <div className="mt-auto flex items-center justify-between border-t border-border/60 pt-3">
         <span className="text-xs text-muted-foreground">
           {isActive ? activeLabel : inactiveLabel}
         </span>
         <Switch
           checked={isActive}
           onCheckedChange={onToggle}
-          className="data-[state=checked]:bg-emerald-500"
+          className="data-[state=checked]:bg-emerald-500 cursor-pointer"
         />
       </div>
     </div>

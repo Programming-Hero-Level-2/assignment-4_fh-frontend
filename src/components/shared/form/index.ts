@@ -6,3 +6,4 @@ export { MultiSelectField } from './MultiSelectField';
 export { ImageUploadField } from './ImageUploadField';
 export { SwitchField } from './SwitchField';
 export { TextField } from './TextField';
+export { SelectField } from './SelectField';

@@ -33,6 +33,24 @@ export interface MenuItem {
   calories?: number;
 }
 
+export interface Restaurant {
+  id: string;
+  name: string;
+  slug?: string;
+  image: string;
+  banner?: string;
+  cuisine: string[];
+  rating: number;
+  reviewCount: number;
+  deliveryTime: string;
+  deliveryFee: number;
+  minOrder?: number;
+  isVeg: boolean;
+  isOpen: boolean;
+  address: string;
+  tags: string[];
+}
+
 export interface CartItem {
   menuItem: MenuItem;
   quantity: number;

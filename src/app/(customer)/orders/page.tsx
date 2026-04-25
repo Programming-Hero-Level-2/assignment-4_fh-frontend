@@ -11,6 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { Clock, UtensilsCrossed, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import type { OrderStatus } from '@/types';
+import { buildRestaurantDetailsPath } from '@/utils/url';
 
 const PAGE_SIZE = 3;
 
@@ -170,7 +171,12 @@ export default function OrdersPage() {
                     className="rounded-lg text-xs"
                     asChild
                   >
-                    <Link href={`/restaurants/${order.restaurantId}`}>
+                    <Link
+                      href={buildRestaurantDetailsPath({
+                        id: order.restaurantId,
+                        name: order.restaurantName,
+                      })}
+                    >
                       Reorder
                     </Link>
                   </Button>

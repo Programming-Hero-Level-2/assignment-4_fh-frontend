@@ -39,7 +39,7 @@ const navItems = [
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/orders', label: 'Orders', icon: ShoppingBag, badge: '12' },
   { href: '/admin/restaurants', label: 'Restaurants', icon: Store },
-  { href: '/admin/categories', label: 'Cuisines', icon: Tag },
+  { href: '/admin/cuisines', label: 'Cuisines', icon: Tag },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -57,7 +57,7 @@ function AdminSidebarContent() {
         </div>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="overflow-hidden">
         <SidebarGroup>
           <SidebarGroupLabel>Admin Panel</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -114,6 +114,45 @@ function AdminSidebarContent() {
   );
 }
 
+function AdminTopbar() {
+  const { state } = useSidebar();
+
+  const positioningClass =
+    state === 'collapsed'
+      ? 'md:top-0 md:left-0 md:right-0 md:rounded-none'
+      : 'md:top-2 md:left-[calc(var(--sidebar-width)+0.5rem)] md:right-2 md:rounded-t-xl';
+
+  return (
+    <header
+      className={cn(
+        'fixed top-0 left-0 right-0 z-30 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur supports-backdrop-filter:bg-background/80 transition-[left,right,top,border-radius] duration-200',
+        positioningClass,
+      )}
+    >
+      <SidebarTrigger className="-ml-1 h-8 w-8 rounded-lg border bg-background shadow-sm transition-colors hover:bg-muted" />
+      <Separator orientation="vertical" className="h-5" />
+      <div className="flex-1">
+        <p className="hidden text-xs text-muted-foreground sm:block">
+          Welcome back, Grace 👋
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        <button className="relative flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+          <Bell className="h-4 w-4" />
+          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" />
+        </button>
+        <ThemeToggle />
+        <Link
+          href="/"
+          className="hidden items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground sm:flex"
+        >
+          ← Back to site
+        </Link>
+      </div>
+    </header>
+  );
+}
+
 export default function AdminLayout({
   children,
 }: {
@@ -125,34 +164,13 @@ export default function AdminLayout({
         <AdminSidebarContent />
       </Sidebar>
 
-      <SidebarInset className="flex flex-col overflow-hidden">
-        {/* Topbar */}
-        <header className="h-14 flex items-center gap-3 px-4 border-b bg-background shrink-0">
-          {/* Floating-style trigger */}
-          <SidebarTrigger className="-ml-1 h-8 w-8 rounded-lg border shadow-sm bg-background hover:bg-muted transition-colors" />
-          <Separator orientation="vertical" className="h-5" />
-          <div className="flex-1">
-            <p className="text-xs text-muted-foreground hidden sm:block">
-              Welcome back, Grace 👋
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button className="relative h-9 w-9 flex items-center justify-center rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
-              <Bell className="h-4 w-4" />
-              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" />
-            </button>
-            <ThemeToggle />
-            <Link
-              href="/"
-              className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-            >
-              ← Back to site
-            </Link>
-          </div>
-        </header>
+      <SidebarInset className="flex flex-col">
+        <AdminTopbar />
 
         {/* Page content */}
-        <main className="flex-1 overflow-y-auto p-4 lg:p-8">{children}</main>
+        <main className="px-4 pb-4 pt-20 lg:px-8 lg:pb-8 lg:pt-20">
+          {children}
+        </main>
       </SidebarInset>
     </SidebarProvider>
   );

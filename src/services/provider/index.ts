@@ -1,4 +1,3 @@
-import { Meal } from '@/types';
 import {
   CreateProviderPayload,
   RestaurantListResponse,
@@ -56,6 +55,9 @@ type RestaurantQueryParams = {
     sortType: string;
   };
 };
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_BASE_URL;
+
 export const getRestaurants = async (
   params: Partial<RestaurantQueryParams>,
 ): Promise<RestaurantListResponse> => {
@@ -66,10 +68,7 @@ export const getRestaurants = async (
   };
   console.log('Fetching restaurants with params:', queryParams);
   try {
-    const url = buildUrlWithQuery(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/restaurants`,
-      queryParams,
-    );
+    const url = buildUrlWithQuery(`${API_BASE_URL}/restaurants`, queryParams);
     console.log('Constructed URL for fetching restaurants:', url);
 
     const response = await fetch(url, {
@@ -97,7 +96,7 @@ export const getFeaturedRestaurants = async (
 ): Promise<RestaurantListResponse> => {
   try {
     const url = buildUrlWithQuery(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/restaurants/featured`,
+      `${API_BASE_URL}/restaurants/featured`,
       params,
     );
     console.log('Constructed URL for fetching featured restaurants:', url);
@@ -123,9 +122,7 @@ export const getFeaturedRestaurants = async (
 };
 export const getRestaurantById = async (id: string) => {
   try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/restaurants/${id}`,
-    );
+    const response = await fetch(`${API_BASE_URL}/restaurants/${id}`);
     if (!response.ok) {
       throw new Error('Failed to fetch restaurant details');
     }
@@ -143,15 +140,12 @@ export const getProvider = async (): Promise<ProviderProfile | null> => {
     const accessToken = await getAccessToken();
     console.log('Access token in getProvider:', accessToken);
 
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/restaurants/provider`,
-      {
-        method: 'GET',
-        headers: getAuthHeaders(accessToken),
-        credentials: 'include',
-        cache: 'no-store',
-      },
-    );
+    const response = await fetch(`${API_BASE_URL}/restaurants/provider`, {
+      method: 'GET',
+      headers: getAuthHeaders(accessToken),
+      credentials: 'include',
+      cache: 'no-store',
+    });
 
     if (!response.ok) {
       if (response.status === 404) {
@@ -184,15 +178,12 @@ export const getProvider = async (): Promise<ProviderProfile | null> => {
 export const createProvider = async (payload: CreateProviderPayload) => {
   try {
     const accessToken = await getAccessToken();
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/restaurants/provider`,
-      {
-        method: 'POST',
-        headers: getAuthHeaders(accessToken),
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      },
-    );
+    const response = await fetch(`${API_BASE_URL}/restaurants/provider`, {
+      method: 'POST',
+      headers: getAuthHeaders(accessToken),
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => null);
@@ -214,7 +205,7 @@ export const updateProvider = async (
   try {
     const accessToken = await getAccessToken();
     const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/restaurants/provider/${providerId}`,
+      `${API_BASE_URL}/restaurants/provider/${providerId}`,
       {
         method: 'PATCH',
         headers: getAuthHeaders(accessToken),
@@ -235,72 +226,3 @@ export const updateProvider = async (
     throw error;
   }
 };
-
-// export const getProviderByUserId = async (userId: string) => {
-//   try {
-//     const response = await fetch(
-//       `${process.env.NEXT_PUBLIC_BASE_URL}/restaurants/provider/user/${encodeURIComponent(userId)}`,
-//       {
-//         method: 'GET',
-//         headers: {
-//           'Content-Type': 'application/json',
-//         },
-//         credentials: 'include',
-//         cache: 'no-store',
-//       },
-//     );
-
-//     if (!response.ok) {
-//       throw new Error('Failed to fetch provider by user ID');
-//     }
-
-//     const data = await response.json();
-//     return data?.provider ?? data?.data ?? data;
-//   } catch (error) {
-//     console.error('Error fetching provider by user ID:', error);
-//     throw error;
-//   }
-// };
-
-// get meals by restaurant id
-const API_BASE_URL = process.env.NEXT_PUBLIC_BASE_URL;
-
-type BackendMeal = {
-  id: string;
-  name: string;
-  description?: string | null;
-  price: number;
-  imageUrl?: string | null;
-  status: 'AVAILABLE' | 'UNAVAILABLE' | 'OUT_OF_STOCK' | 'ARCHIVED';
-  providerId: string;
-};
-
-const mapMeal = (meal: BackendMeal): Meal => ({
-  id: meal.id,
-  name: meal.name,
-  description: meal.description ?? '',
-  price: meal.price,
-  image: meal.imageUrl ?? '',
-  category: 'General',
-  isVeg: false,
-  isAvailable: meal.status === 'AVAILABLE',
-  preparationTime: '1m',
-  orders: 0,
-});
-export async function getMealsByRestaurant(
-  restaurantId: string,
-): Promise<Meal[]> {
-  const response = await fetch(
-    `${API_BASE_URL}/public/meals?providerId=${encodeURIComponent(restaurantId)}&page=1&pageSize=100`,
-    {
-      cache: 'no-store',
-      credentials: 'include',
-    },
-  );
-
-  if (!response.ok) return [];
-
-  // const data = (await response.json()) as ApiEnvelope<{ data: BackendMeal[] }>;
-  const data = await response.json();
-  return data.data.data.map(mapMeal);
-}

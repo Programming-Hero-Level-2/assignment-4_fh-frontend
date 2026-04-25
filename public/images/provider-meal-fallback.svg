@@ -1,0 +1,48 @@
+<svg width="1200" height="800" viewBox="0 0 1200 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="800" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0F172A" />
+      <stop offset="1" stop-color="#111827" />
+    </linearGradient>
+    <linearGradient id="plate" x1="360" y1="220" x2="840" y2="600" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF7ED" />
+      <stop offset="1" stop-color="#FDE68A" />
+    </linearGradient>
+    <linearGradient id="lid" x1="420" y1="160" x2="780" y2="360" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FED7AA" />
+      <stop offset="1" stop-color="#FB923C" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" rx="48" fill="url(#bg)" />
+  <circle cx="1020" cy="120" r="180" fill="#F97316" fill-opacity="0.12" />
+  <circle cx="170" cy="680" r="220" fill="#22C55E" fill-opacity="0.10" />
+  <path d="M0 160C190 96 340 110 520 150C720 196 900 188 1200 112V0H0V160Z" fill="#FFFFFF" fill-opacity="0.04" />
+  <path d="M0 640C220 560 380 560 580 612C760 658 980 684 1200 612V800H0V640Z" fill="#FFFFFF" fill-opacity="0.03" />
+
+  <g opacity="0.95">
+    <ellipse cx="600" cy="444" rx="286" ry="174" fill="#0B1220" />
+    <ellipse cx="600" cy="430" rx="230" ry="138" fill="url(#plate)" />
+    <ellipse cx="600" cy="418" rx="176" ry="104" fill="#FFFDF8" />
+    <ellipse cx="600" cy="416" rx="130" ry="74" fill="#F8FAFC" />
+
+    <path d="M500 324C500 282 545 246 600 246C655 246 700 282 700 324V342H500V324Z" fill="url(#lid)" />
+    <path d="M524 324C524 292 559 266 600 266C641 266 676 292 676 324" stroke="#F59E0B" stroke-width="16" stroke-linecap="round" />
+    <path d="M567 236C567 205 585 184 600 184C615 184 633 205 633 236" stroke="#FDBA74" stroke-width="14" stroke-linecap="round" />
+
+    <circle cx="540" cy="438" r="16" fill="#F97316" />
+    <circle cx="602" cy="406" r="20" fill="#22C55E" />
+    <circle cx="664" cy="444" r="16" fill="#EF4444" />
+    <path d="M507 470C557 492 642 492 693 470" stroke="#E2E8F0" stroke-width="12" stroke-linecap="round" />
+    <path d="M530 500C572 515 626 515 668 500" stroke="#CBD5E1" stroke-width="10" stroke-linecap="round" />
+    <path d="M560 370C588 352 612 352 640 370" stroke="#FB923C" stroke-width="10" stroke-linecap="round" />
+  </g>
+
+  <g opacity="0.8">
+    <rect x="112" y="118" width="146" height="42" rx="21" fill="#FFFFFF" fill-opacity="0.08" />
+    <rect x="112" y="174" width="222" height="18" rx="9" fill="#FFFFFF" fill-opacity="0.10" />
+    <rect x="112" y="206" width="180" height="18" rx="9" fill="#FFFFFF" fill-opacity="0.08" />
+  </g>
+
+  <text x="112" y="612" fill="#F8FAFC" font-family="Arial, Helvetica, sans-serif" font-size="64" font-weight="700">Fresh meal image unavailable</text>
+  <text x="112" y="668" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="400">Your dish will appear here once an image is added.</text>
+</svg>

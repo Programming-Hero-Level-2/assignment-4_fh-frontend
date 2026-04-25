@@ -6,6 +6,7 @@ import { cookies } from 'next/headers';
 import { jwtDecode } from 'jwt-decode';
 
 const AUTH_API_BASE_URL = `${process.env.NEXT_PUBLIC_BASE_URL}/auth`;
+const AUTH_TOKEN_COOKIE_KEY = 'access_token';
 
 export const registerUser = async (data: Omit<RegisterFormType, 'terms'>) => {
   try {
@@ -34,10 +35,10 @@ export const loginUser = async (data: { email: string; password: string }) => {
   try {
     const response = await fetch(`${AUTH_API_BASE_URL}/login`, {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
       },
-      credentials: 'include',
       body: JSON.stringify(data),
     });
 
@@ -47,6 +48,11 @@ export const loginUser = async (data: { email: string; password: string }) => {
     }
 
     const user: LoginResponse = await response.json();
+
+    if (user.success) {
+      await setAccessToken(user.data.accessToken);
+    }
+
     return user;
   } catch (error) {
     console.error('Error logging in:', error);
@@ -56,7 +62,7 @@ export const loginUser = async (data: { email: string; password: string }) => {
 
 export const registerProvider = async (data: ProviderSignupFormType) => {
   try {
-    const response = await fetch(`${AUTH_API_BASE_URL}/register-provider`, {
+    const response = await fetch(`${AUTH_API_BASE_URL}/provider-signup`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -85,15 +91,27 @@ export async function getCurrentUser(): Promise<{
   userId: string;
   role: string;
 } | null> {
-  const storeCookie = await cookies();
-  const token = storeCookie.get('token')?.value;
-
+  const token = await getAccessToken();
   if (!token) return null;
 
   return jwtDecode(token);
 }
 
+export const setAccessToken = async (token: string) => {
+  const storeCookie = await cookies();
+  storeCookie.set(AUTH_TOKEN_COOKIE_KEY, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+  });
+};
+
+export async function getAccessToken(): Promise<string | null> {
+  const storeCookie = await cookies();
+  return storeCookie.get(AUTH_TOKEN_COOKIE_KEY)?.value ?? null;
+}
+
 export const logout = async () => {
   const storeCookie = await cookies();
-  storeCookie.delete('token');
+  storeCookie.delete(AUTH_TOKEN_COOKIE_KEY);
 };

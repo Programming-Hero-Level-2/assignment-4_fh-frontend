@@ -19,6 +19,7 @@ import { SidebarFilters } from '@/components/customer/SidebarFilters';
 import { Pagination } from '@/components/customer/Pagination';
 import { categories, restaurants } from '@/data/mock-data';
 import { Button } from '@/components/ui/button';
+import Image from 'next/image';
 
 interface Filters {
   category: string[];
@@ -94,7 +95,7 @@ export default function CategoryPage({
       <Header />
 
       {/* Hero banner */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#E21B70] via-[#c8185f] to-[#ff5fa0] text-white">
+      <section className="relative overflow-hidden bg-linear-to-br from-[#E21B70] via-[#c8185f] to-[#ff5fa0] text-white">
         {category?.image && (
           <div
             className="absolute inset-0"
@@ -117,7 +118,7 @@ export default function CategoryPage({
             {category && (
               <div className="h-16 w-16 rounded-2xl overflow-hidden border-2 border-white/30 shrink-0">
                 {category.image ? (
-                  <img
+                  <Image
                     src={category.image}
                     alt={category.name}
                     className="h-full w-full object-cover"

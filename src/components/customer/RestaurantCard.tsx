@@ -3,6 +3,7 @@ import { Star, Clock, Truck, Leaf } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
+import { buildRestaurantDetailsPath } from '@/utils/url';
 
 interface RestaurantCardProps {
   restaurant: {
@@ -25,7 +26,11 @@ export function RestaurantCard({ restaurant }: RestaurantCardProps) {
   console.log('Rendering RestaurantCard for:', restaurant);
   return (
     <Link
-      href={`/restaurants/${restaurant.id}`}
+      href={buildRestaurantDetailsPath({
+        id: restaurant.id,
+        slug: restaurant.slug,
+        name: restaurant.name,
+      })}
       className={cn('group block', restaurant.isOpen ? '' : 'opacity-70')}
     >
       <div className="rounded-2xl border bg-card overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5">

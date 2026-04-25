@@ -13,6 +13,7 @@ import {
   Control,
   FieldPath,
   FieldValues,
+  RegisterOptions,
   useFormContext,
 } from 'react-hook-form';
 
@@ -26,6 +27,10 @@ interface TextareaFieldProps<T extends FieldValues> {
   textareaClassName?: string;
   name: FieldPath<T>;
   control?: Control<T>;
+  rules?: Omit<
+    RegisterOptions<T, FieldPath<T>>,
+    'disabled' | 'valueAsNumber' | 'valueAsDate' | 'setValueAs'
+  >;
 }
 
 export const TextareaField = <T extends FieldValues>({
@@ -38,6 +43,7 @@ export const TextareaField = <T extends FieldValues>({
   textareaClassName,
   name,
   control,
+  rules,
 }: TextareaFieldProps<T>) => {
   const form = useFormContext<T>();
   const formControl = control ?? form.control;
@@ -46,6 +52,7 @@ export const TextareaField = <T extends FieldValues>({
     <FormField
       name={name}
       control={formControl}
+      rules={rules}
       render={({ field, fieldState: { error } }) => (
         <FormItem className={className}>
           {label && (
