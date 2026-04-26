@@ -54,6 +54,11 @@ type CuisineForm = {
   description: string;
 };
 
+const emptyCuisineForm: CuisineForm = {
+  name: '',
+  description: '',
+};
+
 function CuisineCardSkeleton() {
   return (
     <div className="rounded-2xl border bg-card p-5 shadow-sm">
@@ -150,15 +155,33 @@ function CuisineFormModal({
   mode: 'create' | 'edit';
 }) {
   const form = useForm<CuisineForm>({
-    defaultValues: { name: '', description: '', ...defaultValues },
+    defaultValues: { ...emptyCuisineForm, ...defaultValues },
   });
   const {
     control,
     formState: { isSubmitting },
   } = form;
 
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    form.reset({
+      name: defaultValues?.name ?? '',
+      description: defaultValues?.description ?? '',
+    });
+  }, [defaultValues, form, open]);
+
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          onClose();
+        }
+      }}
+    >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
@@ -366,7 +389,7 @@ export default function AdminCuisinesPage() {
       const createdCuisine = (await createCuisine({
         name: data.name,
         description: data.description,
-        imageUrl: FALLBACK_CUISINE_EMOJI,
+        // imageUrl: FALLBACK_CUISINE_EMOJI,
       })) as ApiCuisine & { itemCount?: number };
 
       toast.success(`"${createdCuisine.name}" cuisine added`);
@@ -387,7 +410,7 @@ export default function AdminCuisinesPage() {
       await updateCuisine(editTarget.id, {
         name: data.name,
         description: data.description,
-        imageUrl: FALLBACK_CUISINE_EMOJI,
+        // imageUrl: FALLBACK_CUISINE_EMOJI,
       });
 
       toast.success(`"${data.name}" updated`);

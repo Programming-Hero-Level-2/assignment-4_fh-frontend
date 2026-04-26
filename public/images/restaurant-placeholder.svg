@@ -1,0 +1,17 @@
+<svg width="800" height="400" viewBox="0 0 800 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="400" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FEF3C7"/>
+      <stop offset="1" stop-color="#FDE68A"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="url(#bg)"/>
+  <g opacity="0.85">
+    <rect x="120" y="150" width="560" height="160" rx="16" fill="#F59E0B" fill-opacity="0.18"/>
+    <path d="M180 290V210L250 170L320 210V290" stroke="#92400E" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M360 290V220H440V290" stroke="#92400E" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M480 290V190L560 160L620 190V290" stroke="#92400E" stroke-width="10" stroke-linejoin="round"/>
+    <circle cx="400" cy="118" r="26" fill="#F59E0B"/>
+  </g>
+  <text x="400" y="352" text-anchor="middle" font-size="26" font-family="Arial, sans-serif" fill="#78350F">Restaurant Image Unavailable</text>
+</svg>

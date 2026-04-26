@@ -1,9 +1,12 @@
-import { notFound, redirect } from 'next/navigation';
 import { RestaurantDetailsSection } from '@/components/customer/RestaurantDetailsSection';
 import { RestaurantMealsSection } from '@/components/customer/RestaurantMealsSection';
-import { getMealsByRestaurant, getRestaurantById } from '@/services/provider';
+import { getRestaurantById } from '@/services/provider';
 import type { RestaurantDetailsData } from '@/components/customer/RestaurantDetailsSection';
-import { buildRestaurantDetailsPath, getRestaurantSlug } from '@/utils/url';
+import { getMealsByRestaurant } from '@/services/meal';
+import {
+  RESTAURANT_PLACEHOLDER_IMAGE,
+  resolveImageSrc,
+} from '@/lib/image-placeholders';
 
 interface PageProps {
   params: Promise<{ id: string; slug: string }>;
@@ -28,13 +31,21 @@ type RestaurantResponse = {
 
 const RestaurantPage = async ({ params }: PageProps) => {
   const { id, slug } = await params;
-
-  const [restaurantResponse, meals] = await Promise.all([
-    getRestaurantById(id),
-    getMealsByRestaurant(id),
-  ]);
+  console.log('--------------------------------------------------');
+  console.log('Fetching restaurant details for ID:', id);
+  console.log('Received slug:', slug);
+  const restaurantResponse = await getRestaurantById(id);
+  console.log('Fetched restaurant details:', restaurantResponse);
+  const mealsData = await getMealsByRestaurant(id);
+  console.log('Fetched meals for restaurant:', mealsData);
+  console.log('--------------------------------------------------');
+  // const [restaurantResponse, meals] = await Promise.all([
+  //   getRestaurantById(id),
+  //   getMealsByRestaurant(id),
+  // ]);
 
   const restaurant = restaurantResponse as RestaurantResponse | null;
+  console.log('Fetched restaurant details: [BOTTOM]', restaurant);
   // if (!restaurant) notFound();
 
   // const canonicalSlug = getRestaurantSlug({
@@ -53,13 +64,19 @@ const RestaurantPage = async ({ params }: PageProps) => {
   //   );
   // }
 
-  const fallbackImage = 'https://via.placeholder.com/800x400?text=Restaurant';
+  const fallbackImage = RESTAURANT_PLACEHOLDER_IMAGE;
 
   const restaurantDetails: RestaurantDetailsData = {
     id: restaurant?.id ?? '',
     name: restaurant?.name ?? 'Unknown Restaurant',
-    image: restaurant?.logo ?? restaurant?.cover ?? fallbackImage,
-    banner: restaurant?.cover ?? restaurant?.logo ?? fallbackImage,
+    image: resolveImageSrc(
+      restaurant?.logo ?? restaurant?.cover,
+      fallbackImage,
+    ),
+    banner: resolveImageSrc(
+      restaurant?.cover ?? restaurant?.logo,
+      fallbackImage,
+    ),
     cuisine: restaurant?.cuisines ?? [],
     rating: restaurant?.rating ?? 0,
     reviewCount: restaurant?.reviewCount ?? 0,
@@ -74,7 +91,19 @@ const RestaurantPage = async ({ params }: PageProps) => {
   return (
     <div>
       <RestaurantDetailsSection restaurant={restaurantDetails} />
-      <RestaurantMealsSection restaurant={restaurantDetails} meals={meals} />
+      <RestaurantMealsSection
+        restaurant={restaurantDetails}
+        meals={mealsData?.meals ?? []}
+        pagination={
+          mealsData?.pagination ?? {
+            totalItems: 0,
+            totalPages: 1,
+            currentPage: 1,
+            next: null,
+            prev: null,
+          }
+        }
+      />
     </div>
   );
 };

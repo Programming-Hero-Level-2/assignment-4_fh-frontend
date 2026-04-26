@@ -29,6 +29,8 @@ export interface MenuItem {
   isVeg: boolean;
   isPopular: boolean;
   isBestSeller: boolean;
+  discount?: number | null;
+  discountType?: 'PERCENTAGE' | 'FIXED' | null;
   preparationTime: string;
   calories?: number;
 }
@@ -116,6 +118,8 @@ export interface Meal {
   category: string;
   isVeg: boolean;
   isAvailable: boolean;
+  discount?: number | null;
+  discountType?: 'PERCENTAGE' | 'FIXED' | null;
   preparationTime: string;
   orders: number;
 }

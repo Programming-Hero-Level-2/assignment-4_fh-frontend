@@ -14,6 +14,11 @@ import { Minus, Plus, Trash2, ShoppingBag } from 'lucide-react';
 import { useCart } from '@/store/cart-context';
 import Link from 'next/link';
 import { ClearCartModal } from '@/components/customer/ClearCartModal';
+import {
+  MEAL_PLACEHOLDER_IMAGE,
+  resolveImageSrc,
+} from '@/lib/image-placeholders';
+import { getDiscountedItemPrice } from '@/lib/pricing';
 
 export function CartDrawer() {
   const {
@@ -24,10 +29,12 @@ export function CartDrawer() {
     removeItem,
     subtotal,
     totalItems,
+    discountTotal,
+    originalSubtotal,
   } = useCart();
 
   const deliveryFee = subtotal > 0 ? 1.99 : 0;
-  const total = subtotal + deliveryFee;
+  const total = originalSubtotal - discountTotal + deliveryFee;
 
   return (
     <>
@@ -82,7 +89,7 @@ export function CartDrawer() {
           ) : (
             <>
               {/* Cart Items */}
-              <ScrollArea className="flex-1 px-5 py-3">
+              <ScrollArea className="flex-1 h-80 px-5 py-3">
                 <div className="space-y-3">
                   {cart.items.map(({ menuItem, quantity }) => (
                     <div
@@ -92,7 +99,9 @@ export function CartDrawer() {
                       {/* Image */}
                       <div
                         className="h-14 w-14 shrink-0 rounded-lg bg-cover bg-center"
-                        style={{ backgroundImage: `url(${menuItem.image})` }}
+                        style={{
+                          backgroundImage: `url(${resolveImageSrc(menuItem.image, MEAL_PLACEHOLDER_IMAGE)})`,
+                        }}
                       />
                       {/* Info */}
                       <div className="flex-1 min-w-0">
@@ -100,7 +109,10 @@ export function CartDrawer() {
                           {menuItem.name}
                         </p>
                         <p className="text-xs text-primary font-semibold mt-0.5">
-                          ${(menuItem.price * quantity).toFixed(2)}
+                          $
+                          {(
+                            getDiscountedItemPrice(menuItem) * quantity
+                          ).toFixed(2)}
                         </p>
                         {/* Quantity Controls */}
                         <div className="flex items-center gap-2 mt-2">
@@ -114,7 +126,7 @@ export function CartDrawer() {
                             >
                               <Minus className="h-3 w-3" />
                             </button>
-                            <span className="px-2 text-xs font-semibold min-w-[1.5rem] text-center">
+                            <span className="px-2 text-xs font-semibold min-w-6 text-center">
                               {quantity}
                             </span>
                             <button
@@ -146,8 +158,14 @@ export function CartDrawer() {
                 <div className="space-y-1.5 text-sm">
                   <div className="flex justify-between text-muted-foreground">
                     <span>Subtotal</span>
-                    <span>${subtotal.toFixed(2)}</span>
+                    <span>${originalSubtotal.toFixed(2)}</span>
                   </div>
+                  {discountTotal > 0 && (
+                    <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                      <span>Discount</span>
+                      <span>-${discountTotal.toFixed(2)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-muted-foreground">
                     <span>Delivery fee</span>
                     <span>

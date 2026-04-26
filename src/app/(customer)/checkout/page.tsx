@@ -22,6 +22,7 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import Link from 'next/link';
+import { getDiscountedItemPrice } from '@/lib/pricing';
 
 type Step = 'form' | 'success';
 
@@ -34,7 +35,14 @@ type CheckoutForm = {
 };
 
 export default function CheckoutPage() {
-  const { cart, subtotal, totalItems, clearCart } = useCart();
+  const {
+    cart,
+    subtotal,
+    totalItems,
+    clearCart,
+    discountTotal,
+    originalSubtotal,
+  } = useCart();
   const [step, setStep] = useState<Step>('form');
   const [orderInfo, setOrderInfo] = useState<CheckoutForm | null>(null);
   const [orderId, setOrderId] = useState('');
@@ -53,7 +61,7 @@ export default function CheckoutPage() {
   } = checkoutForm;
 
   const deliveryFee = cart.restaurantId ? 1.99 : 0;
-  const total = subtotal + deliveryFee;
+  const total = originalSubtotal - discountTotal + deliveryFee;
 
   async function handlePlaceOrder(data: CheckoutForm) {
     await new Promise((r) => setTimeout(r, 1500));
@@ -268,7 +276,7 @@ export default function CheckoutPage() {
                     {menuItem.name}
                   </span>
                   <span className="text-muted-foreground shrink-0">
-                    ${(menuItem.price * quantity).toFixed(2)}
+                    ${(getDiscountedItemPrice(menuItem) * quantity).toFixed(2)}
                   </span>
                 </div>
               ))}
@@ -280,8 +288,14 @@ export default function CheckoutPage() {
             <div className="p-4 space-y-2">
               <div className="flex justify-between text-sm text-muted-foreground">
                 <span>Subtotal ({totalItems} items)</span>
-                <span>${subtotal.toFixed(2)}</span>
+                <span>${originalSubtotal.toFixed(2)}</span>
               </div>
+              {discountTotal > 0 && (
+                <div className="flex justify-between text-sm text-emerald-600 dark:text-emerald-400">
+                  <span>Discount</span>
+                  <span>-${discountTotal.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-sm text-muted-foreground">
                 <span>Delivery fee</span>
                 <span>

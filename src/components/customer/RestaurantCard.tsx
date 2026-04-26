@@ -4,6 +4,10 @@ import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { buildRestaurantDetailsPath } from '@/utils/url';
+import {
+  RESTAURANT_PLACEHOLDER_IMAGE,
+  resolveImageSrc,
+} from '@/lib/image-placeholders';
 
 interface RestaurantCardProps {
   restaurant: {
@@ -39,10 +43,10 @@ export function RestaurantCard({ restaurant }: RestaurantCardProps) {
           <Image
             width={300}
             height={300}
-            src={
-              restaurant.cover ??
-              'https://via.placeholder.com/300?text=No+Image'
-            }
+            src={resolveImageSrc(
+              restaurant.cover,
+              RESTAURANT_PLACEHOLDER_IMAGE,
+            )}
             alt={restaurant.name}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             loading="lazy"

@@ -29,7 +29,19 @@ export const getCuisines = async ({
     const response = await fetch(url);
 
     if (!response.ok) {
-      throw new Error('Failed to fetch cuisines');
+      // throw new Error('Failed to fetch cuisines');
+      return {
+        code: response.status,
+        success: false,
+        cuisines: [],
+        pagination: {
+          totalItems: 0,
+          totalPages: 0,
+          currentPage: page,
+          next: null,
+          prev: null,
+        },
+      };
     }
 
     const { code, success, data } = await response.json();

@@ -84,10 +84,10 @@ export function mapMealToFormValues(meal: ProviderMeal): MealFormValues {
 
 export function getMealStats(meals: ProviderMeal[]): MealStats {
   return {
-    totalItems: meals.length,
-    categories: new Set(meals.map((meal) => meal.category)).size,
-    vegItems: meals.filter((meal) => meal.isVeg).length,
-    bestSellers: meals.filter((meal) => meal.isBestSeller).length,
+    totalItems: meals?.length,
+    categories: new Set(meals?.map((meal) => meal.category)).size,
+    vegItems: meals?.filter((meal) => meal.isVeg).length,
+    bestSellers: meals?.filter((meal) => meal.isBestSeller).length,
   };
 }
 

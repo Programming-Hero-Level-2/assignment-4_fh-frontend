@@ -7,19 +7,33 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useCart } from '@/store/cart-context';
 import type { Restaurant } from '@/types';
 import Link from 'next/link';
+import {
+  MEAL_PLACEHOLDER_IMAGE,
+  resolveImageSrc,
+} from '@/lib/image-placeholders';
+import { getDiscountedItemPrice } from '@/lib/pricing';
 
 interface CartSidebarProps {
   restaurant: Restaurant;
 }
 
 export function CartSidebar({ restaurant }: CartSidebarProps) {
-  const { cart, updateQuantity, removeItem, subtotal, totalItems } = useCart();
+  const {
+    cart,
+    updateQuantity,
+    removeItem,
+    subtotal,
+    totalItems,
+    discountTotal,
+    originalSubtotal,
+  } = useCart();
 
   const isCurrentRestaurant = cart.restaurantId === restaurant.id;
   const cartItems = isCurrentRestaurant ? cart.items : [];
   const deliveryFee = restaurant.deliveryFee;
-  const total = subtotal + deliveryFee;
+  const total = originalSubtotal - discountTotal + deliveryFee;
 
+  console.log('DISCOUNT TOTAL PRICE:>>', discountTotal);
   return (
     <div className="sticky top-24 rounded-2xl border bg-card shadow-sm overflow-hidden">
       {/* Header */}
@@ -49,7 +63,7 @@ export function CartSidebar({ restaurant }: CartSidebarProps) {
         </div>
       ) : (
         <>
-          <ScrollArea className="max-h-80">
+          <ScrollArea className="max-h-80 overflow-y-scroll">
             <div className="p-3 space-y-2">
               {cartItems.map(({ menuItem, quantity }) => (
                 <div
@@ -58,33 +72,36 @@ export function CartSidebar({ restaurant }: CartSidebarProps) {
                 >
                   <div
                     className="h-10 w-10 rounded-lg bg-cover bg-center shrink-0"
-                    style={{ backgroundImage: `url(${menuItem.image})` }}
+                    style={{
+                      backgroundImage: `url(${resolveImageSrc(menuItem.image, MEAL_PLACEHOLDER_IMAGE)})`,
+                    }}
                   />
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-medium truncate">
                       {menuItem.name}
                     </p>
                     <p className="text-xs text-primary font-semibold">
-                      ${(menuItem.price * quantity).toFixed(2)}
+                      $
+                      {(getDiscountedItemPrice(menuItem) * quantity).toFixed(2)}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
                     <button
-                      className="flex h-5 w-5 items-center justify-center rounded-md bg-muted hover:bg-muted/80 transition-colors"
+                      className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-md bg-muted hover:bg-muted/80 transition-colors"
                       onClick={() => updateQuantity(menuItem.id, quantity - 1)}
                       aria-label="Decrease"
                     >
                       {quantity === 1 ? (
                         <Trash2 className="h-3 w-3 text-destructive" />
                       ) : (
-                        <Minus className="h-3 w-3" />
+                        <Minus className="h-3  w-3" />
                       )}
                     </button>
                     <span className="text-xs font-semibold w-4 text-center">
                       {quantity}
                     </span>
                     <button
-                      className="flex h-5 w-5 items-center justify-center rounded-md bg-muted hover:bg-muted/80 transition-colors"
+                      className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-md bg-muted hover:bg-muted/80 transition-colors"
                       onClick={() => updateQuantity(menuItem.id, quantity + 1)}
                       aria-label="Increase"
                     >
@@ -101,8 +118,16 @@ export function CartSidebar({ restaurant }: CartSidebarProps) {
             <div className="space-y-1.5 text-xs text-muted-foreground">
               <div className="flex justify-between">
                 <span>Subtotal</span>
-                <span className="text-foreground">${subtotal.toFixed(2)}</span>
+                <span className="text-foreground">
+                  ${originalSubtotal.toFixed(2)}
+                </span>
               </div>
+              {discountTotal > 0 && (
+                <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                  <span>Discount</span>
+                  <span>-${discountTotal.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span>Delivery</span>
                 <span className="text-foreground">

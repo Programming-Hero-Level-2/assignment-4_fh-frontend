@@ -6,8 +6,10 @@ import React, {
   useReducer,
   useCallback,
   useMemo,
+  useEffect,
 } from 'react';
 import type { Cart, CartItem, MenuItem } from '@/types';
+import { getCartPriceBreakdown } from '@/lib/pricing';
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
@@ -32,6 +34,43 @@ const initialState: CartState = {
   isOpen: false,
   pendingItem: null,
 };
+
+const CART_STORAGE_KEY = 'fh-frontend-cart';
+
+function isValidCart(value: unknown): value is Cart {
+  if (!value || typeof value !== 'object') return false;
+
+  const cart = value as Cart;
+  return ('restaurantId' in cart && typeof cart.restaurantId === 'string') ||
+    cart.restaurantId === null
+    ? Array.isArray(cart.items)
+    : false;
+}
+
+function initializeCartState(): CartState {
+  if (typeof window === 'undefined') {
+    return initialState;
+  }
+
+  try {
+    const storedValue = window.localStorage.getItem(CART_STORAGE_KEY);
+    if (!storedValue) {
+      return initialState;
+    }
+
+    const parsedValue = JSON.parse(storedValue) as unknown;
+    if (!isValidCart(parsedValue)) {
+      return initialState;
+    }
+
+    return {
+      ...initialState,
+      cart: parsedValue,
+    };
+  } catch {
+    return initialState;
+  }
+}
 
 // ─── Actions ──────────────────────────────────────────────────────────────────
 
@@ -170,7 +209,9 @@ interface CartContextValue {
   cancelPending: () => void;
   toggleCart: (open?: boolean) => void;
   totalItems: number;
+  originalSubtotal: number;
   subtotal: number;
+  discountTotal: number;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -178,7 +219,11 @@ const CartContext = createContext<CartContextValue | null>(null);
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(cartReducer, initialState);
+  const [state, dispatch] = useReducer(
+    cartReducer,
+    undefined,
+    initializeCartState,
+  );
 
   const addItem = useCallback(
     (menuItem: MenuItem, restaurantId: string, restaurantName: string) =>
@@ -222,14 +267,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [state.cart.items],
   );
 
-  const subtotal = useMemo(
-    () =>
-      state.cart.items.reduce(
-        (sum, i) => sum + i.menuItem.price * i.quantity,
-        0,
-      ),
+  const { originalSubtotal, subtotal, discountTotal } = useMemo(
+    () => getCartPriceBreakdown(state.cart.items),
     [state.cart.items],
   );
+
+  useEffect(() => {
+    try {
+      if (state.cart.items.length === 0) {
+        window.localStorage.removeItem(CART_STORAGE_KEY);
+        return;
+      }
+
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(state.cart));
+    } catch {
+      // Ignore storage errors so cart interaction still works.
+    }
+  }, [state.cart]);
 
   const value = useMemo<CartContextValue>(
     () => ({
@@ -244,7 +298,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       cancelPending,
       toggleCart,
       totalItems,
+      originalSubtotal,
       subtotal,
+      discountTotal,
     }),
     [
       state,
@@ -256,7 +312,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       cancelPending,
       toggleCart,
       totalItems,
+      originalSubtotal,
       subtotal,
+      discountTotal,
     ],
   );
 

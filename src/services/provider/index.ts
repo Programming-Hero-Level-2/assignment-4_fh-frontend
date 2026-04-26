@@ -127,8 +127,7 @@ export const getRestaurantById = async (id: string) => {
       throw new Error('Failed to fetch restaurant details');
     }
     const data = await response.json();
-    console.log('Fetched restaurant details:', data);
-    return data.restaurant;
+    return data.data;
   } catch (error) {
     console.error('Error fetching restaurant details:', error);
     throw error;

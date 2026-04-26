@@ -40,16 +40,18 @@ export default async function ProviderMealsPage(props: ProviderMealsPageProps) {
     }),
     getProvider(),
   ]);
-
+console.log('Fetched provider meals data:', data);
+console.log('Fetched meal categories:', categoriesResponse);
+console.log('Fetched provider details:', provider);
+// if (!data || data.success === false) {
+//   return <div>Error loading meals. Please try again later.</div>;
+// }
   const categoryOptions: MealCategoryOption[] =
     categoriesResponse.mealCategories.map((item) => ({
       id: item.id,
       name: item.name,
     }));
 
-  if (!data || !Array.isArray(data.meals)) {
-    return <div>Error loading meals. Please try again later.</div>;
-  }
 
   return (
     <ProviderMealsClientView

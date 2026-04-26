@@ -36,8 +36,22 @@ export const getMealCategories = async ({
     });
 
     if (!response.ok) {
-      throw new Error('Failed to fetch meal categories');
+      console.log('Failed to fetch meal categories');
+      return {
+        code: response.status,
+        success: false,
+        mealCategories: [],
+        pagination: {
+          totalItems: 0,
+          totalPages: 1,
+          currentPage: page,
+          next: null,
+          prev: null,
+        },
+      };
     }
+      
+    
 
     const { code, success, data } = await response.json();
 

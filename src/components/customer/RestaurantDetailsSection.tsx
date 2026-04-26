@@ -4,6 +4,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import Image from 'next/image';
+import {
+  RESTAURANT_PLACEHOLDER_IMAGE,
+  resolveImageSrc,
+} from '@/lib/image-placeholders';
 
 export interface RestaurantDetailsData {
   id: string;
@@ -34,7 +38,7 @@ export function RestaurantDetailsSection({
         <Image
           width={800}
           height={400}
-          src={restaurant.banner}
+          src={resolveImageSrc(restaurant.banner, RESTAURANT_PLACEHOLDER_IMAGE)}
           alt={restaurant.name}
           className="h-full w-full object-cover"
         />
@@ -60,7 +64,10 @@ export function RestaurantDetailsSection({
               <Image
                 width={64}
                 height={64}
-                src={restaurant.image}
+                src={resolveImageSrc(
+                  restaurant.image,
+                  RESTAURANT_PLACEHOLDER_IMAGE,
+                )}
                 alt={restaurant.name}
                 className="h-full w-full object-cover"
               />

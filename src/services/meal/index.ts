@@ -47,6 +47,8 @@ const mapPublicMeal = (meal: BackendMeal): Meal => ({
   category: meal.mealCategory?.name ?? meal.category ?? 'General',
   isVeg: meal.isVegan ?? false,
   isAvailable: meal.status === 'AVAILABLE',
+  discount: meal.discount ?? null,
+  discountType: meal.discountType ?? null,
   preparationTime: meal.preparationTime ?? 'N/A',
   orders: meal.isPopular ? 1 : 0,
 });
@@ -90,7 +92,7 @@ const defaultPagination: PaginationType = {
 // PUBLIC: API call to fetch meals by restaurant (provider)
 export async function getMealsByRestaurant(
   restaurantId: string,
-): Promise<Meal[]> {
+): Promise<{ meals: Meal[]; pagination: PaginationType } | null> {
   const response = await fetch(
     `${API_BASE_URL}/restaurants/${encodeURIComponent(restaurantId)}/meals`,
     {
@@ -99,16 +101,19 @@ export async function getMealsByRestaurant(
     },
   );
 
-  if (!response.ok) return [];
+  if (!response.ok) return null;
 
   // const data = (await response.json()) as ApiEnvelope<{ data: BackendMeal[] }>;
   const data = await response.json();
-  return data.data.data.map(mapPublicMeal);
+  return {
+    meals: data?.data?.meals.map(mapPublicMeal),
+    pagination: data?.data?.pagination ?? defaultPagination,
+  };
 }
 
 export const getProviderMeals = async (
   params: MealQueryParams,
-): Promise<ProviderMealsResponse> => {
+): Promise<ProviderMealsResponse | { code: number; success: boolean }> => {
   const url = buildUrlWithQuery(`${API_BASE_URL}/provider/meals`, params);
   const response = await fetch(url, {
     cache: 'no-store',
@@ -117,11 +122,11 @@ export const getProviderMeals = async (
   });
 
   if (!response.ok) {
-    // return {
-    //   meals: [],
-    //   pagination: defaultPagination,
-    // };
-    throw Error('Failed to fetch provider meals');
+    console.log('Failed to fetch provider meals');
+    return {
+      code: response.status,
+      success: false,
+    };
   }
 
   const data = await response.json();
@@ -234,7 +239,7 @@ export const updateMealAvailability = async (
     const errorData = await response.json().catch(() => null);
     throw new Error(errorData?.message || 'Failed to update meal availability');
   }
-
   const data = (await response.json()) as MealApiSingleEnvelope;
+  console.log('Updated meal availability:', data.data);
   return mapProviderMeal(data.data);
 };

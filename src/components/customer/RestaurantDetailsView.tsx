@@ -18,6 +18,10 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useCart } from '@/store/cart-context';
 import Image from 'next/image';
+import {
+  RESTAURANT_PLACEHOLDER_IMAGE,
+  resolveImageSrc,
+} from '@/lib/image-placeholders';
 import type {
   restaurants as restaurantsData,
   menuItems as menuItemsData,
@@ -35,6 +39,13 @@ export function RestaurantDetailsView({
   restaurant,
   items,
 }: RestaurantDetailsViewProps) {
+  const [bannerSrc, setBannerSrc] = useState(
+    resolveImageSrc(restaurant.banner, RESTAURANT_PLACEHOLDER_IMAGE),
+  );
+  const [logoSrc, setLogoSrc] = useState(
+    resolveImageSrc(restaurant.image, RESTAURANT_PLACEHOLDER_IMAGE),
+  );
+
   const menuCategories = useMemo(
     () => Array.from(new Set(items.map((item) => item.category))),
     [items],
@@ -53,9 +64,10 @@ export function RestaurantDetailsView({
         <Image
           width={800}
           height={400}
-          src={restaurant.banner ?? 'https://via.placeholder.com/800x400?text=No+Image'}
+          src={bannerSrc}
           alt={restaurant.name}
           className="h-full w-full object-cover"
+          onError={() => setBannerSrc(RESTAURANT_PLACEHOLDER_IMAGE)}
         />
         <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/20 to-transparent" />
         <Container className="absolute bottom-0 left-0 right-0 pb-5">
@@ -79,9 +91,10 @@ export function RestaurantDetailsView({
               <Image
                 width={64}
                 height={64}
-                src={restaurant.image}
+                src={logoSrc}
                 alt={restaurant.name}
                 className="h-full w-full object-cover"
+                onError={() => setLogoSrc(RESTAURANT_PLACEHOLDER_IMAGE)}
               />
             </div>
 

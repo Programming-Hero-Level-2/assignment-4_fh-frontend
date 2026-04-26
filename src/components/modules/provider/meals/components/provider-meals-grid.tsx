@@ -26,13 +26,13 @@ export function ProviderMealsGrid({
     return <ProviderMealsGridSkeleton />;
   }
 
-  if (meals.length === 0) {
+  if (meals?.length === 0) {
     return <ProviderMealsEmptyState onAddMeal={onAddMeal} />;
   }
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 ">
-      {meals.map((meal) => (
+      {meals?.map((meal) => (
         <ProviderMealCard
           key={meal.id}
           meal={meal}
