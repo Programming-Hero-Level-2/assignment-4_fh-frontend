@@ -26,6 +26,7 @@ interface CartState {
 const initialCart: Cart = {
   restaurantId: null,
   restaurantName: null,
+  deliveryFee: 0,
   items: [],
 };
 
@@ -47,6 +48,13 @@ function isValidCart(value: unknown): value is Cart {
     : false;
 }
 
+function normalizeCart(cart: Cart): Cart {
+  return {
+    ...cart,
+    deliveryFee: Number(cart.deliveryFee ?? 0),
+  };
+}
+
 function initializeCartState(): CartState {
   if (typeof window === 'undefined') {
     return initialState;
@@ -65,7 +73,7 @@ function initializeCartState(): CartState {
 
     return {
       ...initialState,
-      cart: parsedValue,
+      cart: normalizeCart(parsedValue),
     };
   } catch {
     return initialState;
@@ -81,6 +89,7 @@ type CartAction =
         menuItem: MenuItem;
         restaurantId: string;
         restaurantName: string;
+        deliveryFee: number;
       };
     }
   | { type: 'REMOVE_ITEM'; payload: { itemId: string } }
@@ -103,7 +112,8 @@ type CartAction =
 function cartReducer(state: CartState, action: CartAction): CartState {
   switch (action.type) {
     case 'ADD_ITEM': {
-      const { menuItem, restaurantId, restaurantName } = action.payload;
+      const { menuItem, restaurantId, restaurantName, deliveryFee } =
+        action.payload;
 
       // Different restaurant — set pending, require confirmation
       if (state.cart.restaurantId && state.cart.restaurantId !== restaurantId) {
@@ -130,7 +140,12 @@ function cartReducer(state: CartState, action: CartAction): CartState {
 
       return {
         ...state,
-        cart: { restaurantId, restaurantName, items: newItems },
+        cart: {
+          restaurantId,
+          restaurantName,
+          deliveryFee,
+          items: newItems,
+        },
         pendingItem: null,
       };
     }
@@ -168,6 +183,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
         cart: {
           restaurantId,
           restaurantName,
+          deliveryFee: state.cart.deliveryFee,
           items: [{ menuItem, quantity: 1 }],
         },
         pendingItem: null,
@@ -201,6 +217,7 @@ interface CartContextValue {
     menuItem: MenuItem,
     restaurantId: string,
     restaurantName: string,
+    deliveryFee: number,
   ) => void;
   removeItem: (itemId: string) => void;
   updateQuantity: (itemId: string, quantity: number) => void;
@@ -226,10 +243,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addItem = useCallback(
-    (menuItem: MenuItem, restaurantId: string, restaurantName: string) =>
+    (
+      menuItem: MenuItem,
+      restaurantId: string,
+      restaurantName: string,
+      deliveryFee: number,
+    ) =>
       dispatch({
         type: 'ADD_ITEM',
-        payload: { menuItem, restaurantId, restaurantName },
+        payload: { menuItem, restaurantId, restaurantName, deliveryFee },
       }),
     [],
   );

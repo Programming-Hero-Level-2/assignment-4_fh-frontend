@@ -18,22 +18,16 @@ interface CartSidebarProps {
 }
 
 export function CartSidebar({ restaurant }: CartSidebarProps) {
-  const {
-    cart,
-    updateQuantity,
-    removeItem,
-    subtotal,
-    totalItems,
-    discountTotal,
-    originalSubtotal,
-  } = useCart();
+  const { cart, updateQuantity, totalItems, discountTotal, originalSubtotal } =
+    useCart();
 
   const isCurrentRestaurant = cart.restaurantId === restaurant.id;
   const cartItems = isCurrentRestaurant ? cart.items : [];
-  const deliveryFee = restaurant.deliveryFee;
+  const deliveryFee = isCurrentRestaurant
+    ? cart.deliveryFee
+    : restaurant.deliveryFee;
   const total = originalSubtotal - discountTotal + deliveryFee;
 
-  console.log('DISCOUNT TOTAL PRICE:>>', discountTotal);
   return (
     <div className="sticky top-24 rounded-2xl border bg-card shadow-sm overflow-hidden">
       {/* Header */}

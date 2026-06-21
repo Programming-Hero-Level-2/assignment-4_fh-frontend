@@ -27,12 +27,12 @@ export function ProfileIdentityCard({
               <div className="h-16 w-16 rounded-full bg-primary text-white text-xl font-black flex items-center justify-center shadow-md border-2 border-background">
                 {name?.charAt(0).toUpperCase()}
               </div>
-              <button
+              {/* <button
                 type="button"
                 className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-primary text-white flex items-center justify-center shadow"
               >
                 <Camera className="h-2.5 w-2.5" />
-              </button>
+              </button> */}
             </div>
           </div>
 

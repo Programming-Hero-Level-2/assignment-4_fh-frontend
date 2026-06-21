@@ -61,6 +61,7 @@ export interface CartItem {
 export interface Cart {
   restaurantId: string | null;
   restaurantName: string | null;
+  deliveryFee: number;
   items: CartItem[];
 }
 

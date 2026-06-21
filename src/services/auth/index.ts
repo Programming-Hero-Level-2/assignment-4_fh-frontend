@@ -8,6 +8,12 @@ import { jwtDecode } from 'jwt-decode';
 const AUTH_API_BASE_URL = `${process.env.NEXT_PUBLIC_BASE_URL}/auth`;
 const AUTH_TOKEN_COOKIE_KEY = 'access_token';
 
+export type CurrentUserPayload = {
+  userId: string;
+  role: string;
+  email?: string;
+};
+
 export const registerUser = async (data: Omit<RegisterFormType, 'terms'>) => {
   try {
     const response = await fetch(`${AUTH_API_BASE_URL}/register`, {
@@ -87,14 +93,11 @@ export const registerProvider = async (data: ProviderSignupFormType) => {
   }
 };
 
-export async function getCurrentUser(): Promise<{
-  userId: string;
-  role: string;
-} | null> {
+export async function getCurrentUser(): Promise<CurrentUserPayload | null> {
   const token = await getAccessToken();
   if (!token) return null;
 
-  return jwtDecode(token);
+  return jwtDecode<CurrentUserPayload>(token);
 }
 
 export const setAccessToken = async (token: string) => {

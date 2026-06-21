@@ -39,7 +39,7 @@ export function MenuItemCard({ item, restaurant }: MenuItemCardProps) {
     : '';
 
   const handleAdd = () => {
-    addItem(item, restaurant.id, restaurant.name);
+    addItem(item, restaurant.id, restaurant.name, restaurant.deliveryFee);
     toast.success(`${item.name} added to cart`, { duration: 2000 });
   };
 

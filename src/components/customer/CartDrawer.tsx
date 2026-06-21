@@ -33,7 +33,7 @@ export function CartDrawer() {
     originalSubtotal,
   } = useCart();
 
-  const deliveryFee = subtotal > 0 ? 1.99 : 0;
+  const deliveryFee = subtotal > 0 ? cart.deliveryFee : 0;
   const total = originalSubtotal - discountTotal + deliveryFee;
 
   return (
