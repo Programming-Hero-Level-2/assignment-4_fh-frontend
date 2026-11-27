@@ -3,8 +3,11 @@ import {
   OwnerDetailsForm,
   RestaurantProfileForm,
 } from '@/components/modules/provider/profile';
+import { getProfile } from '@/services/profile';
 
-export default function ProviderProfilePage() {
+export default async function ProviderProfilePage() {
+  const profile = await getProfile();
+
   return (
     <div className="space-y-6">
       <div>
@@ -18,7 +21,7 @@ export default function ProviderProfilePage() {
         <RestaurantProfileForm />
 
         <div className="space-y-6">
-          <OwnerDetailsForm />
+          <OwnerDetailsForm profile={profile} />
           <ChangePasswordForm />
         </div>
       </div>

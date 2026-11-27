@@ -1,6 +1,15 @@
 import { ProviderProfile } from '@/services/provider';
-import { RestaurantProfileFormInput } from './profile.schemas';
+import type { Profile } from '@/types/profile';
+import { RestaurantProfileFormInput, OwnerDetailsFormValues } from './profile.schemas';
 import { SelectOption } from './profile.constants';
+
+export const mapProfileToOwnerValues = (
+  profile: Profile | null | undefined,
+): OwnerDetailsFormValues => ({
+  ownerName: profile?.name ?? '',
+  ownerEmail: profile?.email ?? '',
+  ownerPhone: profile?.phone ?? '',
+});
 
 export const normalizeCuisineIds = (provider: ProviderProfile): string[] => {
   if (Array.isArray(provider.cuisineIds)) {

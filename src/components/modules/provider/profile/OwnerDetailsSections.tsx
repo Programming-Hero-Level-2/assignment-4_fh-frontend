@@ -1,24 +1,21 @@
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { BriefcaseBusiness, Mail, Phone } from 'lucide-react';
+import { Mail, Phone } from 'lucide-react';
 import { memo } from 'react';
 import { LoadingButton } from '@/components/shared/LoadingButton';
-import { FormWrapper, TextInputField } from '@/components/shared/form';
+import { TextInputField } from '@/components/shared/form';
 import { Control } from 'react-hook-form';
 import { OwnerDetailsFormValues } from './profile.schemas';
 
 type OwnerIdentityCardProps = {
   ownerName: string;
   ownerEmail: string;
-  jobTitle: string;
   initials: string;
 };
 
 export const OwnerIdentityCard = memo(function OwnerIdentityCard({
   ownerName,
   ownerEmail,
-  jobTitle,
   initials,
 }: OwnerIdentityCardProps) {
   return (
@@ -30,9 +27,6 @@ export const OwnerIdentityCard = memo(function OwnerIdentityCard({
         <div className="space-y-1">
           <p className="font-semibold text-foreground">{ownerName}</p>
           <p className="text-sm text-muted-foreground">{ownerEmail}</p>
-          <Badge variant="outline" className="text-[10px]">
-            {jobTitle}
-          </Badge>
         </div>
       </div>
 
@@ -70,16 +64,9 @@ export const OwnerDetailsFields = memo(function OwnerDetailsFields({
         control={control}
         name="ownerPhone"
         label="Phone Number"
+        type="tel"
         placeholder="+1-555-0103"
         inputClassName="h-11 rounded-xl"
-      />
-      <TextInputField
-        control={control}
-        name="jobTitle"
-        label="Job Title"
-        placeholder="Restaurant Partner"
-        inputClassName="h-11 rounded-xl"
-        className="md:col-span-2"
       />
     </div>
   );
@@ -95,10 +82,6 @@ export const OwnerNotes = memo(function OwnerNotes() {
       <div className="flex items-center gap-2">
         <Phone className="h-4 w-4 text-violet-500" />
         Keep the phone number active for urgent order issues.
-      </div>
-      <div className="flex items-center gap-2">
-        <BriefcaseBusiness className="h-4 w-4 text-violet-500" />
-        Job title helps your team identify the main contact.
       </div>
     </div>
   );

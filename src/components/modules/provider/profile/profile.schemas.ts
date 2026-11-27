@@ -71,13 +71,7 @@ export type RestaurantProfileFormInput = z.input<
 export const ownerDetailsSchema = z.object({
   ownerName: requiredText('Owner name', 3),
   ownerEmail: z.string().trim().email('Invalid email address'),
-  ownerPhone: z
-    .string()
-    .trim()
-    .min(7, 'Phone number must be at least 7 characters'),
-  jobTitle: z
-    .literal('')
-    .or(z.string().trim().min(2, 'Job title must be at least 2 characters')),
+  ownerPhone: optionalPhone,
 });
 
 export type OwnerDetailsFormValues = z.infer<typeof ownerDetailsSchema>;
@@ -120,11 +114,4 @@ export const restaurantProfileDefaultValues: RestaurantProfileFormInput = {
   minimumOrderAmount: '10',
   cuisineIds: ['1', '10'],
   tags: ['Popular', 'Fast Delivery', 'Best Seller'],
-};
-
-export const ownerDetailsDefaultValues: OwnerDetailsFormValues = {
-  ownerName: 'Carol White',
-  ownerEmail: 'carol@example.com',
-  ownerPhone: '+1-555-0103',
-  jobTitle: 'Restaurant Partner',
 };
