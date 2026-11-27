@@ -44,7 +44,7 @@ export type OrderDetailsResponse = {
 export type ProviderOrderStatusPayload =
   | 'PLACED'
   | 'PREPARING'
-  | 'DELIVERING'
+  | 'READY'
   | 'DELIVERED'
   | 'CANCELLED';
 
@@ -124,7 +124,7 @@ export type Order = {
   orderId: string;
   totalAmount: number;
   totalItems: number;
-  status: 'PLACED' | 'PREPARING' | 'DELIVERING' | 'DELIVERED' | 'CANCELLED';
+  status: 'PLACED' | 'PREPARING' | 'READY' | 'DELIVERED' | 'CANCELLED';
   paymentMethod: 'COD';
   paymentStatus: 'PAID' | 'UNPAID';
   customerName: string;

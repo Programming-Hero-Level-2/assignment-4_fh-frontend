@@ -68,7 +68,7 @@ export function ProviderMealsClientView({
   const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false);
   const [isSearching, startSearchTransition] = useTransition();
 
-  const { handlePageChange } = usePagination(pagination, {
+  const { handlePageChange, isPageChanging } = usePagination(pagination, {
     scrollOnPageChange: false,
   });
 
@@ -138,7 +138,7 @@ export function ProviderMealsClientView({
     vegetarianFilter !== 'ALL' ||
     bestSellerFilter !== 'ALL';
 
-  const isLoadingMeals = isUpdating || isSearching;
+  const isLoadingMeals = isUpdating || isSearching || isPageChanging;
 
   const categoryIdByName = useMemo(
     () =>
@@ -326,6 +326,7 @@ export function ProviderMealsClientView({
           totalPages={pagination.totalPages}
           onPageChange={handlePageChange}
           className="pt-2"
+          disabled={isPageChanging}
         />
       )}
 

@@ -134,14 +134,18 @@ export const checkoutOrder = async (
 type GetProviderOrdersParams = {
   page?: number;
   pageSize?: number;
+  status?: ProviderOrderStatusPayload;
 };
 
 export const getProviderOrders = async (
   params: GetProviderOrdersParams = {},
 ): Promise<OrderListResponse> => {
+  // The endpoint accepts `page`, `pageSize` and `status` (uppercase enum) and
+  // ignores any other param — there is no server-side text search.
   const url = buildUrlWithQuery(`${API_BASE_URL}/provider/orders`, {
     page: params.page ?? 1,
     pageSize: params.pageSize ?? DEFAULT_ORDER_PAGE_SIZE,
+    status: params.status,
   });
   try {
     const response = await fetch(url, {

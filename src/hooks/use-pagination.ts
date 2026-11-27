@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { PaginationType } from '@/types';
 
@@ -27,6 +27,9 @@ export function usePagination(
   const searchParams = useSearchParams();
 
   const scrollOnPageChange = options?.scrollOnPageChange ?? true;
+  // `router.replace` alone gives no pending signal, so page writes run inside a
+  // transition and consumers can show a loading state until the new page renders.
+  const [isPageChanging, startTransition] = useTransition();
   const pageParam = 'page';
   const currentPage =
     pagination?.currentPage ??
@@ -52,11 +55,14 @@ export function usePagination(
       });
 
       const queryString = params.toString();
-      router.replace(queryString ? `${pathname}?${queryString}` : pathname, {
-        scroll: false,
+
+      startTransition(() => {
+        router.replace(queryString ? `${pathname}?${queryString}` : pathname, {
+          scroll: false,
+        });
       });
     },
-    [pathname, router, searchParams],
+    [pathname, router, searchParams, startTransition],
   );
 
   const handlePageChange = useCallback(
@@ -89,5 +95,6 @@ export function usePagination(
   return {
     ...paginationState,
     handlePageChange,
+    isPageChanging,
   };
 }

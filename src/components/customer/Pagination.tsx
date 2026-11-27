@@ -9,6 +9,8 @@ interface PaginationProps {
   totalPages: number;
   onPageChange: (page: number) => void;
   className?: string;
+  /** Locks every control while the next page is still loading. */
+  disabled?: boolean;
 }
 
 export function Pagination({
@@ -16,6 +18,7 @@ export function Pagination({
   totalPages,
   onPageChange,
   className,
+  disabled = false,
 }: PaginationProps) {
   if (totalPages <= 1) return null;
 
@@ -39,6 +42,7 @@ export function Pagination({
     <nav
       className={cn('flex items-center justify-center gap-1.5', className)}
       aria-label="Pagination"
+      aria-busy={disabled}
     >
       {/* Prev */}
       <Button
@@ -46,7 +50,7 @@ export function Pagination({
         size="icon"
         className="h-9 w-9 rounded-xl"
         onClick={() => onPageChange(currentPage - 1)}
-        disabled={currentPage === 1}
+        disabled={disabled || currentPage === 1}
         aria-label="Previous page"
       >
         <ChevronLeft className="h-4 w-4" />
@@ -73,6 +77,7 @@ export function Pagination({
                 : '',
             )}
             onClick={() => onPageChange(page)}
+            disabled={disabled}
             aria-label={`Go to page ${page}`}
             aria-current={page === currentPage ? 'page' : undefined}
           >
@@ -87,7 +92,7 @@ export function Pagination({
         size="icon"
         className="h-9 w-9 rounded-xl"
         onClick={() => onPageChange(currentPage + 1)}
-        disabled={currentPage === totalPages}
+        disabled={disabled || currentPage === totalPages}
         aria-label="Next page"
       >
         <ChevronRight className="h-4 w-4" />

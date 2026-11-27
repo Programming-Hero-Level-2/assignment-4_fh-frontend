@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CalendarDays,
@@ -10,8 +10,10 @@ import {
   MapPin,
   Package,
   Phone,
+  RotateCcw,
   Search,
   User,
+  X,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -29,10 +31,17 @@ import {
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { usePagination } from '@/hooks/use-pagination';
+import { useProviderOrdersQueryParams } from '@/hooks/use-provider-orders-query-params';
 import { updateProviderOrderStatus } from '@/services/order';
 import type { PaginationType } from '@/types';
 
 import { OrderCancelDialog } from './OrderCancelDialog';
+import { OrderTableSkeleton } from './OrderTableSkeleton';
+import {
+  ORDER_STATUS_FILTERS,
+  ORDER_STATUS_FILTER_LABELS,
+  type OrderStatusFilter,
+} from './lib/query-params';
 import {
   canCancelOrder,
   nextOrderStatus,
@@ -41,19 +50,9 @@ import {
   statusLabels,
   toApiOrderStatus,
   type ProviderOrder,
-  type ProviderOrderStatus,
 } from './lib/order-utils';
 
-type OrderFilter = ProviderOrderStatus | 'all';
-
-const STATUS_TABS: { label: string; value: OrderFilter }[] = [
-  { label: 'All', value: 'all' },
-  { label: 'Placed', value: 'placed' },
-  { label: 'Preparing', value: 'preparing' },
-  { label: 'Delivering', value: 'delivering' },
-  { label: 'Delivered', value: 'delivered' },
-  { label: 'Cancelled', value: 'cancelled' },
-];
+const SEARCH_DEBOUNCE_MS = 300;
 
 const formatMoney = (value: number) => `$${Number(value ?? 0).toFixed(2)}`;
 
@@ -74,20 +73,66 @@ const formatDate = (value: string) => {
 type OrderDataTableProps = {
   orders: ProviderOrder[];
   pagination: PaginationType;
+  statusFilter: OrderStatusFilter;
+  searchText: string;
 };
 
-export function OrderDataTable({ orders, pagination }: OrderDataTableProps) {
+export function OrderDataTable({
+  orders,
+  pagination,
+  statusFilter,
+  searchText,
+}: OrderDataTableProps) {
   const router = useRouter();
-  const { handlePageChange } = usePagination(pagination, {
+  const { handlePageChange, isPageChanging } = usePagination(pagination, {
     scrollOnPageChange: false,
   });
-  const [activeTab, setActiveTab] = useState<OrderFilter>('all');
-  const [search, setSearch] = useState('');
+  const {
+    hasActiveFilters,
+    isFiltering,
+    handleStatusChange,
+    handleSearchChange,
+    handleResetFilters,
+  } = useProviderOrdersQueryParams();
+  const [search, setSearch] = useState(searchText);
   const [selectedOrder, setSelectedOrder] = useState<ProviderOrder | null>(null);
   const [cancelTarget, setCancelTarget] = useState<ProviderOrder | null>(null);
   const [updatingKey, setUpdatingKey] = useState<string | null>(null);
 
   const isUpdating = updatingKey !== null;
+  const isLoading = isFiltering || isPageChanging;
+
+  useEffect(() => {
+    setSearch(searchText);
+  }, [searchText]);
+
+  // The status filter is applied by the API, the search term by the server
+  // page. Both live in the URL, so debounce typing before rewriting it.
+  useEffect(() => {
+    if (search === searchText) return;
+
+    const timeout = setTimeout(
+      () => handleSearchChange(search),
+      SEARCH_DEBOUNCE_MS,
+    );
+
+    return () => clearTimeout(timeout);
+  }, [search, searchText, handleSearchChange]);
+
+  const resetFilters = () => {
+    setSearch('');
+    handleResetFilters();
+  };
+
+  // Clear without waiting for the debounce, otherwise the input would empty but
+  // the filtered rows would linger for another 300 ms.
+  const clearSearch = () => {
+    setSearch('');
+
+    if (searchText) {
+      handleSearchChange('');
+    }
+  };
 
   const handleAdvanceStatus = async (order: ProviderOrder) => {
     const next = nextOrderStatus[order.status];
@@ -120,17 +165,15 @@ export function OrderDataTable({ orders, pagination }: OrderDataTableProps) {
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
 
-    return orders.filter((order) => {
-      if (activeTab !== 'all' && order.status !== activeTab) return false;
-      if (!term) return true;
+    if (!term) return orders;
 
-      return (
+    return orders.filter(
+      (order) =>
         order.orderNumber.toLowerCase().includes(term) ||
         order.id.toLowerCase().includes(term) ||
-        order.customerName.toLowerCase().includes(term)
-      );
-    });
-  }, [orders, activeTab, search]);
+        order.customerName.toLowerCase().includes(term),
+    );
+  }, [orders, search]);
 
   const columns: Column<ProviderOrder>[] = [
     {
@@ -264,59 +307,95 @@ export function OrderDataTable({ orders, pagination }: OrderDataTableProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
-        {STATUS_TABS.map(({ label, value }) => {
-          const isActive = activeTab === value;
+      <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-1">
+        {ORDER_STATUS_FILTERS.map((value) => {
+          const isActive = statusFilter === value;
 
           return (
             <button
               key={value}
               type="button"
-              onClick={() => setActiveTab(value)}
-              className={`shrink-0 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
+              onClick={() => handleStatusChange(value)}
+              disabled={isFiltering}
+              aria-pressed={isActive}
+              className={`shrink-0 px-4 py-2 rounded-xl text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                 isActive
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'bg-card border text-muted-foreground hover:text-foreground hover:border-primary/30'
               }`}
             >
-              {label}
+              {ORDER_STATUS_FILTER_LABELS[value]}
             </button>
           );
         })}
       </div>
 
-      <div className="relative flex-1 max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search order or customer..."
-          className="pl-9 h-9 rounded-xl"
-        />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search order or customer..."
+            className="h-9 rounded-md border-border/70 pl-9 pr-9"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+              aria-label="Clear search"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {(hasActiveFilters || search.trim().length > 0) && (
+          <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 rounded-md border-border/70 bg-background/80 px-3"
+              onClick={resetFilters}
+              disabled={isFiltering}
+              aria-label="Reset filters"
+              title="Reset filters"
+            >
+              <RotateCcw className="mr-1.5 h-4 w-4" />
+              Reset filters
+            </Button>
+          </div>
+        )}
       </div>
 
-      <DataTable
-        data={filtered}
-        columns={columns}
-        rowKey={(order) => order.id || order.orderNumber}
-        emptyMessage={
-          orders.length === 0
-            ? pagination.currentPage > 1
-              ? 'No orders on this page'
-              : 'No orders have been placed yet'
-            : 'No orders match the current filter'
-        }
-      />
+      <div aria-busy={isLoading}>
+        {isLoading ? (
+          <OrderTableSkeleton
+            rows={Math.min(Math.max(filtered.length, 3), 8)}
+          />
+        ) : (
+          <DataTable
+            data={filtered}
+            columns={columns}
+            rowKey={(order) => order.id || order.orderNumber}
+            emptyMessage={
+              orders.length === 0 && pagination.totalItems > 0
+                ? 'No orders on this page'
+                : statusFilter !== 'ALL' || searchText
+                  ? 'No orders match the current filter'
+                  : 'No orders have been placed yet'
+            }
+          />
+        )}
+      </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-muted-foreground">
-          {pagination.totalItems} order
+          {pagination.totalItems} {searchText ? 'matching ' : ''}order
           {pagination.totalItems === 1 ? '' : 's'}
           {pagination.totalPages > 1
             ? ` · page ${pagination.currentPage} of ${pagination.totalPages}`
-            : ''}
-          {filtered.length !== orders.length
-            ? ` · ${filtered.length} matching on this page`
             : ''}
         </p>
 
@@ -324,6 +403,7 @@ export function OrderDataTable({ orders, pagination }: OrderDataTableProps) {
           currentPage={pagination.currentPage}
           totalPages={Math.max(1, pagination.totalPages)}
           onPageChange={handlePageChange}
+          disabled={isPageChanging}
         />
       </div>
 

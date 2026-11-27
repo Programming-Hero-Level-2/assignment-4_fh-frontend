@@ -83,3 +83,123 @@ Entry format:
 - **Decision:** Reused rather than rebuilt: `src/components/customer/Pagination.tsx` (already imported by the provider meals view) and `src/hooks/use-pagination.ts` (`handlePageChange` writes `?page=` with `router.replace`, `scroll: false`). Copied the provider-meals page shape exactly — `searchParams: Promise<…>`, local `parsePositiveNumber`, `getProviderOrders({ page, pageSize: 10 })` via `buildUrlWithQuery`, `PaginationType` fallback when the envelope omits `pagination`, and `usePagination(pagination, { scrollOnPageChange: false })`. Rejected: moving `Pagination` to `components/shared/` (an unrequested refactor across the customer area) and client-side pagination over one server page (pointless once the API paginates). The status tabs and search are still local state, so they filter only the loaded page — the previous per-tab count badges were removed because those counts would have been page-scoped and misleading; they are replaced by a "N orders · page X of Y · N matching on this page" caption.
 - **Verification:** `npx eslint` on the three touched files → exit 0. `npx tsc --noEmit` → 38 errors, unchanged, none in the touched files. Not verified: no backend reachable, so the `page`/`pageSize` query params and the returned `pagination` shape are inferred from `/orders` + `/provider/meals`; `npm run build` not run because the baseline is red.
 - **Open:** If the provider endpoint ignores `page`, every page renders the same rows — the service is the single place to change. Tabs/search could be pushed into the URL and sent to the API (`status`/`name` params) to filter across pages, but only if the backend supports it.
+
+---
+
+## 2026-11-27 — Provider orders pagination actually exercised (fix)
+
+- **Goal:** the pagination added earlier was reported as "not working"; make it work against the real API and prove it.
+- **Touched:** `src/app/provider/orders/page.tsx` (page size 10 → 8, out-of-range page recovery), `AGENTS.md` (gold ref #5 + new "Verified API facts" section), this entry.
+- **Decision:** The plumbing was correct — the reason nothing moved is data-sized. A logged-in probe (`POST /auth/login` with the demo provider from `QuickCredentials.tsx`, then `Cookie: access_token=…` against the running dev server) showed the provider holds exactly 10 orders, so `pageSize=10` produced `totalPages: 1`: `Pagination` returns `null` at ≤1 page and the caption read only "10 orders". Page size is now **8**, matching provider meals, so the same data renders 8 rows + a 2-page pager. Second bug found in the same probe: `/provider/orders` does **not** clamp `page` (`?page=2` on a 1-page result returned an empty `orders` array with `currentPage: 2`), so a stale `?page=` rendered an empty table under a "page 1 of 1" caption; the page now refetches the last real page when the requested page comes back empty and is past `pagination.totalPages`. No change to `OrderDataTable`, `usePagination`, or `Pagination` — same components provider meals uses.
+- **Verification:** Real backend, real session. `GET /provider/orders?page=1&pageSize=8` → 8 rows, caption "10 orders · page 1 of 2", pager buttons 1 and 2; `?page=2` → 2 rows, caption "page 2 of 2"; `?page=9` → falls back to page 2 rows instead of an empty table. Rendered HTML came from `curl` with the auth cookie against the running dev server (`:3000`). `npx eslint src/app/provider/orders/page.tsx` → exit 0. `npx tsc --noEmit` → 38 errors, unchanged, none in the touched file.
+- **Also confirmed:** the provider status route in `src/services/order/index.ts` is right as-is — `PATCH /{id}/status` answers `404 Order not found` for a bogus id (route exists), while `/orders/{id}/status` and `/provider/orders/{id}/status` answer `404 Route not found`. Earlier handoff entries that "assumed" this route are superseded.
+- **Open:** Clicking the pager was not exercised through a browser, only by requesting the URLs the hook writes (`?page=`). The status tabs and search still filter the current page only; pushing them to the API (`status`/`name`) is the next real improvement.
+
+---
+
+## 2026-11-27 — Provider orders: status + search filter the whole dataset
+
+- **Goal:** make the provider orders status tabs and search apply across all pages, with both kept in the URL, instead of filtering only the loaded page.
+- **Touched:** `src/components/provider/order/lib/query-params.ts` (new), `src/hooks/use-provider-orders-query-params.ts` (new), `src/app/provider/orders/page.tsx`, `src/components/provider/order/OrderDataTable.tsx`, `src/components/provider/order/lib/order-utils.ts`, `src/services/order/index.ts`, `src/types/order/index.ts`, `AGENTS.md`.
+- **Decision:** Probed the endpoint as the demo provider first, which changed the design twice. (1) `status` **is** supported and filters server-side across pages — tabs are now URL state (`?status=PLACED`, uppercase so the URL matches the API) sent through `getProviderOrders({ page, pageSize, status })`, following the `lib/query-params.ts` + `use-…-query-params.ts` split that provider meals uses; any filter change drops `page`, so you land on page 1 of the new set. (2) There is **no** text-search param: `search`, `name`, `keyword`, `searchTerm`, `orderNumber`, `q`, `customer`, `filter[...]` are all silently ignored (same 10-row response each time), so sending `name` would have been dead code. Search is therefore URL state (`?search=`, debounced 300 ms) and the server page fetches the whole status-filtered set in one capped request (`pageSize = min(totalItems, 200)`) and matches `orderNumber`/`id`/`customerName` locally before slicing the requested page — that is what makes it span pages. Cap and 300 ms delay are the trade-offs to revisit if provider order volume grows. (3) Probing also exposed that the real status enum is `PLACED | PREPARING | READY | DELIVERED | CANCELLED`: `DELIVERING` (the tab, the badge and the "Mark Delivering" payload we shipped) is rejected by the API with `500 invalid_value`, so the provider union is now `placed → preparing → ready → delivered` and the tab/button read "Ready"/"Mark Ready". `updateProviderOrderStatus` sending `DELIVERING` would have broken every advance past preparing. (4) The table showed `#ORD` (`formatOrderNumber` was splitting the UUID); the normalizer now prefers the API's own `orderNumber`, which also makes the order numbers searchable.
+- **Verification:** Real backend + real session, rendered through the dev server with the auth cookie: default → 8 rows, "10 orders · page 1 of 2"; `?status=PLACED` → 6 rows, 0 pager; `?status=CANCELLED` → 3 rows; `?status=placed` (lowercase) → same 6; `?status=DELIVERING` (invalid) → falls back to All instead of a 500; `?page=2&status=PLACED` → clamped to 6 rows; `?search=3P90K4NW` → 1 row; `?search=zzz` → "0 matching orders" + "No orders match the current filter"; `?status=PLACED&search=Steve` → 6; cross-page proof: order `2` lives only on page 2 and `?search=ebc1c4b4` (its UUID fragment) returns it, and `&page=3` clamps to that single row. A PREPARING row renders "Mark Ready" and no "Mark Delivering". `npx eslint` on all touched files → exit 0; `npx tsc --noEmit` → 38 errors, unchanged, none in the touched files.
+- **Open:** Search is a single capped request — above 200 matching orders the count is silently partial; the alternative is a paginated loop or a backend search param. Typing is debounced, but each settled term still triggers a server round-trip that re-fetches the whole filtered set. Not verified in a browser: only the URLs the hook writes were requested.
+
+---
+
+## 2026-11-27 — Provider orders: reset filters
+
+- **Goal:** give the provider orders table a one-click way back to the unfiltered list.
+- **Touched:** `src/hooks/use-provider-orders-query-params.ts` (new `searchFilter`, `hasActiveFilters`, `handleResetFilters`), `src/components/provider/order/OrderDataTable.tsx` ("Reset filters" button next to the search box).
+- **Decision:** Reset is just another URL write — `handleResetFilters` deletes `status`, `search` and `page` in one `router.replace`, so the server page re-fetches the unfiltered first page and no new fetch path was needed. The control only renders when something is filtering (`status !== ALL` or a search term, including text typed but not yet debounced), sitting beside the search input rather than in the tab row. Clicking it also clears the local input immediately so the field doesn't lag behind the URL until the next prop sync. Kept out of scope: a per-filter chip/clear button and a `loading.tsx` for the re-fetch.
+- **Verification:** `npx eslint` on both touched files → exit 0; `npx tsc --noEmit` → 38 errors, unchanged, none in the touched files. Rendered through the dev server with the auth cookie: `/provider/orders` → no button; `?status=PLACED` → button present; `?search=Steve` → button present.
+- **Open:** The click itself was not exercised in a browser (only the URL state was rendered), and each reset is a server round-trip with no loading indicator.
+
+---
+
+## 2026-11-27 — Provider orders: loading indicator while filters re-fetch
+
+- **Goal:** show that a filter change is in flight instead of leaving the old rows looking current.
+- **Touched:** `src/hooks/use-provider-orders-query-params.ts` (keeps the `useTransition` pending flag as `isFiltering` instead of discarding it), `src/components/provider/order/OrderDataTable.tsx` (translucent overlay + "Updating orders…" spinner over the table, `aria-busy`).
+- **Decision:** Every filter write already ran inside `startTransition`, so no new state was needed — the hook just returns the pending flag it used to throw away, and because that one path covers status tabs, debounced search and reset, all three get the same indicator. The overlay sits inside a `relative` wrapper around `DataTable` and is `pointer-events-none` with `bg-background/60`, so the previous rows stay readable but dimmed while the server payload swaps; the search box and tabs stay interactive. Deliberately not used: `loading.tsx` (it would blank the whole page, including the tabs the user just clicked) and a per-control spinner. The ~300 ms debounce window before a request even starts is not covered — the indicator only appears once navigation begins.
+- **Verification:** `npx eslint` on both touched files → exit 0; `npx tsc --noEmit` → 38 errors, unchanged, none in the touched files. Server render still 200 with `?status=PLACED` and the overlay is correctly absent from the initial HTML (it only exists while `isFiltering` is true).
+- **Open:** The pending state was not observed in a real browser — it relies on `router.replace` inside `startTransition` keeping `isPending` true until the RSC payload commits, which is the documented Next pattern but unexercised here. If it turns out to flash too briefly on a slow connection, the next step is `useLinkStatus`-style tracking or a minimum display duration.
+
+---
+
+## 2026-11-27 — Provider orders: skeleton rows instead of the spinner overlay
+
+- **Goal:** replace the "Updating orders…" spinner overlay with a skeleton-table loading state while filters re-fetch.
+- **Touched:** `src/components/provider/order/OrderTableSkeleton.tsx` (new), `src/components/provider/order/OrderDataTable.tsx` (renders the skeleton instead of `DataTable` while `isFiltering`).
+- **Decision:** The skeleton is its own component rather than an `isLoading` flag on `components/shared/DataTable`, so the shared table stays untouched and the skeleton can match these seven columns. It reuses the same `ui/table` primitives plus the same header cells, border, `rounded-2xl`, `px-5 py-4` paddings and `bg-muted/30` header as `DataTable`, so swapping in and out doesn't shift the layout; row count is `clamp(filtered.length, 3, 8)` to keep the table height roughly stable. `Skeleton` from `components/ui/skeleton` provides the `animate-pulse`. The overlay, its backdrop blur and the `pointer-events-none` wrapper are gone — the table area is simply replaced, and `aria-busy` plus `role="status"`/`aria-label="Loading orders"` on the skeleton keep it announced. Pagination controls and the caption stay visible (they still show the previous counts until the new payload commits).
+- **Verification:** `npx eslint` on the three touched files → exit 0; `npx tsc --noEmit` → 38 errors, unchanged, none in the touched files; `/provider/orders?status=PLACED` still server-renders 200 with real rows (skeleton only exists while the transition is pending).
+- **Open:** Not observed in a browser — the skeleton's appearance depends on `isFiltering` from `useTransition` around `router.replace`, which the SSR check cannot exercise. Column widths are hard-coded approximations, so a very long order number could still nudge the real table.
+
+---
+
+## 2026-11-27 — Provider orders: skeleton also covers pagination
+
+- **Goal:** show the skeleton table while the pager swaps pages, not only while filters change.
+- **Touched:** `src/components/provider/order/OrderDataTable.tsx` only.
+- **Decision:** `usePagination`'s `handlePageChange` calls `router.replace` outside any transition (it's shared with provider meals and the customer orders view, so it was left untouched). The table now wraps it in its own `useTransition` — `startPaging(() => changePage(page))` — and the loading flag is `isFiltering || isPaging`, feeding both the skeleton swap and `aria-busy`. One local wrapper instead of adding a pending return value to the shared hook, which would have changed a hook used in three other places for a concern that only this view needs today.
+- **Verification:** `npx eslint src/components/provider/order/OrderDataTable.tsx` → exit 0; `npx tsc --noEmit` → 38 errors, unchanged, none in the touched file. `/provider/orders`, `?page=2` and `?status=PLACED` all still server-render 200 with real rows.
+- **Open:** Still not observed in a browser — both pending flags depend on transitions around `router.replace`, which SSR checks cannot exercise. If pagination ever needs the skeleton elsewhere (provider meals), the cleaner move becomes returning a pending flag from `usePagination` itself.
+
+---
+
+## 2026-11-27 — Paging pending flag moved into `usePagination`
+
+- **Goal:** provider meals should show a loading state on pager clicks too, using the same signal the provider orders table already relies on.
+- **Touched:** `src/hooks/use-pagination.ts`, `src/components/provider/order/OrderDataTable.tsx`, `src/components/modules/provider/meals/components/provider-meals-client-view.tsx`.
+- **Decision:** `usePagination` now wraps its `router.replace` in `useTransition` and returns `isPageChanging`, so every pager in the app gets a real pending signal instead of only the ones that wrap the handler themselves. The provider orders table dropped its local `startPaging` wrapper and uses `isFiltering || isPageChanging`; provider meals added `|| isPageChanging` to its existing `isLoadingMeals`, which already drives `ProviderMealsGrid`'s skeleton — no new component there. Other `usePagination` consumers (home, categories, admin cuisines) are unaffected: the flag is additive and a transition around a navigation is behavior-neutral. Left alone: `use-pagination.ts`'s `scrollOnPageChange` option is still unused (the hook always passes `scroll: false`) — pre-existing dead code, out of scope.
+- **Verification:** `npx eslint` on the three files → exit 0 (one pre-existing warning: `scrollOnPageChange` unused). `npx tsc --noEmit` → 38 errors, unchanged, none in the touched files. Server renders: `/provider/orders?page=2`, `/provider/meals` and `/provider/meals?page=2` all return 200.
+- **Open:** The pending state itself is still unverified in a browser; the skeleton on the pagers depends on the transition holding until the RSC payload commits.
+
+---
+
+## 2026-11-27 — Pager controls locked while a page change is pending
+
+- **Goal:** prevent stray clicks on the pager while the next page is still loading.
+- **Touched:** `src/components/customer/Pagination.tsx` (new optional `disabled` prop), `src/components/provider/order/OrderDataTable.tsx`, `src/components/modules/provider/meals/components/provider-meals-client-view.tsx`.
+- **Decision:** Added `disabled?: boolean` (default `false`, so the home/category/customer callers are untouched) instead of reading `usePagination` inside `Pagination` — the component stays presentational and hook-free, and callers that don't page against the server can keep it in sync later if needed. It ORs into the existing prev/next disabled conditions, disables the numbered buttons, and sets `aria-busy` on the `nav`. Both provider views pass `disabled={isPageChanging}` from `usePagination`, which matches the window where their skeletons are shown, so the pager can't fire a second navigation mid-transition.
+- **Verification:** `npx eslint` on the three files → exit 0; `npx tsc --noEmit` → 38 errors, unchanged, none in the touched files; `/provider/orders` still renders 200 with enabled pager buttons in the initial HTML (disabled only during the transition).
+- **Open:** Not clicked in a browser; the disabled window is as long as the transition stays pending, which SSR cannot show.
+
+---
+
+## 2026-11-27 — Status tabs and reset locked while filtering
+
+- **Goal:** stop filter controls from firing a second navigation while a filter request is pending.
+- **Touched:** `src/components/provider/order/OrderDataTable.tsx` only.
+- **Decision:** The tab buttons and the "Reset filters" button take `disabled={isFiltering}` — the same transition flag that swaps in `OrderTableSkeleton` — so the locked window matches the loading state exactly. Tabs got `disabled:opacity-60 disabled:cursor-not-allowed` plus `aria-pressed` so the active tab is still announced while disabled. The search input stays enabled on purpose: it is the one control whose value the user is mid-editing, and the debounce already collapses rapid typing into one request. Pagination is covered separately by `isPageChanging`, which the two never overlap in practice (a filter change resets `page`).
+- **Verification:** `npx eslint src/components/provider/order/OrderDataTable.tsx` → exit 0; `npx tsc --noEmit` → 38 errors, unchanged, none in the touched file; `/provider/orders?status=PLACED` still renders 200 with all tabs enabled in the initial HTML.
+- **Open:** Not clicked in a browser — the disabled window lasts as long as the transition is pending.
+
+---
+
+## 2026-11-27 — Provider orders search bar matched to meals/categories
+
+- **Goal:** make the provider orders search field identical to the ones already used on provider meals and categories, including its clear (X) button.
+- **Touched:** `src/components/provider/order/OrderDataTable.tsx` only.
+- **Decision:** Copied the `ProviderMealsFilters` / `ProviderCategoriesFilters` search markup rather than importing those components — each is a filter-bar shell with its own props, so extracting a shared field would have been a refactor across three features. The input is now `h-9 rounded-md border-border/70 pl-9 pr-9` with a `pointer-events-none` search icon, and the `X` button (`aria-label="Clear search"`, right-3, hover colour change) renders only while the field has text — the same conditional the other two use. Clearing is immediate: `clearSearch` resets local state and calls `handleSearchChange('')` straight away instead of waiting for the 300 ms debounce, so the rows don't lag behind an empty box.
+- **Verification:** `npx eslint src/components/provider/order/OrderDataTable.tsx` → exit 0; `npx tsc --noEmit` → 38 errors, unchanged, none in the touched file. Rendered with the auth cookie: `/provider/orders` → 0 clear buttons, `/provider/orders?search=Steve` → 1.
+- **Open:** Provider orders now has its own copy of that search markup; if a fourth consumer appears, the field is the obvious thing to extract into `components/shared`.
+
+---
+
+## 2026-11-27 — Provider orders reset button matches the categories filter bar
+
+- **Goal:** stop the reset control from looking like a different design system than the rest of the provider filter bars.
+- **Touched:** `src/components/provider/order/OrderDataTable.tsx` only.
+- **Decision:** Copied the `ProviderCategoriesFilters` reset button classes verbatim: `variant="outline"`, `h-9 rounded-md border-border/70 bg-background/80 px-3`, `RotateCcw` at `mr-1.5 h-4 w-4`, plus `aria-label`/`title` of "Reset filters". Dropped `size="sm"` and the `text-xs`/`rounded-xl` overrides so the height and radius come from the shared button sizes like the categories bar. Label text stays "Reset filters" (categories uses "Reset") because this toolbar has no other reset affordance to distinguish it from.
+- **Verification:** `npx eslint src/components/provider/order/OrderDataTable.tsx` → exit 0; `npx tsc --noEmit` → 38 errors, unchanged, none in the touched file; `/provider/orders?status=PLACED` → 200 and exactly one "Reset filters" button. Visual match not inspected in a browser.
+
+---
+
+## 2026-11-27 — Provider orders toolbar spacing aligned with meals/categories
+
+- **Goal:** make the orders filter area use the same spacing rhythm as the meals and categories filter bars.
+- **Touched:** `src/components/provider/order/OrderDataTable.tsx` only.
+- **Decision:** Adopted the `ProviderCategoriesFilters` layout for the search/reset row: `flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`, search at `relative w-full sm:max-w-sm` (was `max-w-sm` at every width, so it shrank on mobile), and the reset button wrapped in `flex flex-wrap items-center gap-3 sm:ml-auto` so it drops under the field on small screens and pins right on large ones. The status tab row's gap went `gap-2` → `gap-3` to match the control gap. Kept the tabs as a separate scrollable row (they are a different control type from the categories `Select`) and kept the outer `space-y-4`.
+- **Verification:** `npx eslint src/components/provider/order/OrderDataTable.tsx` → exit 0; `npx tsc --noEmit` → 38 errors, unchanged, none in the touched file; `/provider/orders?status=PLACED` → 200.
+- **Open:** Not eyeballed in a browser, and the tab pills still use `rounded-xl`/`px-4 py-2` (their own style, not part of the filter bar), so the widths differ from the categories `Select`.
