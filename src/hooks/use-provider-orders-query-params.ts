@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   normalizeOrderStatusFilter,
@@ -24,9 +24,22 @@ export function useProviderOrdersQueryParams() {
   const searchFilter = searchParams.get('search')?.trim() ?? '';
   const hasActiveFilters = statusFilter !== 'ALL' || searchFilter.length > 0;
 
+  // `useSearchParams()` still reflects the *committed* URL while a filter
+  // navigation is pending, so a clear/reset issued in that window used to
+  // compute its target from stale params (a no-op replace that the older
+  // navigation then overwrote). Track the intended query state in a ref that
+  // is updated on every write and re-seeded once the navigation commits.
+  const intentRef = useRef<URLSearchParams>(
+    new URLSearchParams(searchParams.toString()),
+  );
+
+  useEffect(() => {
+    intentRef.current = new URLSearchParams(searchParams.toString());
+  }, [searchParams]);
+
   const syncQueryParams = useCallback(
     (updates: Record<string, string | null>) => {
-      const params = new URLSearchParams(searchParams.toString());
+      const params = new URLSearchParams(intentRef.current.toString());
 
       Object.entries(updates).forEach(([key, value]) => {
         if (!value) {
@@ -37,6 +50,8 @@ export function useProviderOrdersQueryParams() {
         params.set(key, value);
       });
 
+      intentRef.current = params;
+
       const queryString = params.toString();
 
       startTransition(() => {
@@ -45,7 +60,7 @@ export function useProviderOrdersQueryParams() {
         });
       });
     },
-    [pathname, router, searchParams, startTransition],
+    [pathname, router, startTransition],
   );
 
   const handleStatusChange = useCallback(

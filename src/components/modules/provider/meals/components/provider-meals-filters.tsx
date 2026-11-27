@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { AppModal } from '@/components/shared/AppModal';
+import { ProviderFilterBar } from '@/components/shared/ProviderFilterBar';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Filter, RotateCcw, Search, X } from 'lucide-react';
+import { Filter, RotateCcw } from 'lucide-react';
 import {
   MEAL_FLAG_FILTERS,
   MEAL_STATUS_FILTERS,
@@ -60,44 +60,26 @@ export function ProviderMealsFilters({
 
   return (
     <>
-      <div className="flex items-center gap-3">
-        <div className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={searchText}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Search meals..."
-            className="h-9 rounded-md border-border/70 pl-9 pr-9"
-          />
-          {searchText && (
-            <button
-              type="button"
-              onClick={() => onSearchChange('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-              aria-label="Clear search"
-            >
-              <X className="h-4 w-4" />
-            </button>
+      <ProviderFilterBar
+        searchText={searchText}
+        onSearchChange={onSearchChange}
+        searchPlaceholder="Search meals..."
+      >
+        <Button
+          type="button"
+          variant="outline"
+          className="relative h-9 rounded-md border-border/70 bg-background/80 px-3"
+          onClick={() => setOpen(true)}
+          aria-label="Open filters"
+          title="Open filters"
+        >
+          <Filter className="h-4 w-4" />
+          <span className="ml-1.5 text-sm font-medium">Filters</span>
+          {hasActiveFilters && (
+            <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-primary" />
           )}
-        </div>
-
-        <div className="ml-auto flex items-center">
-          <Button
-            type="button"
-            variant="outline"
-            className="relative h-9 rounded-md border-border/70 bg-background/80 px-3"
-            onClick={() => setOpen(true)}
-            aria-label="Open filters"
-            title="Open filters"
-          >
-            <Filter className="h-4 w-4" />
-            <span className="ml-1.5 text-sm font-medium">Filters</span>
-            {hasActiveFilters && (
-              <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-primary" />
-            )}
-          </Button>
-        </div>
-      </div>
+        </Button>
+      </ProviderFilterBar>
 
       <AppModal
         open={open}

@@ -10,16 +10,17 @@ import {
   MapPin,
   Package,
   Phone,
-  RotateCcw,
-  Search,
   User,
-  X,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Pagination } from '@/components/customer/Pagination';
 import { DataTable, type Column } from '@/components/shared/DataTable';
+import {
+  ProviderFilterBar,
+  ResetFiltersButton,
+} from '@/components/shared/ProviderFilterBar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,7 +29,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { usePagination } from '@/hooks/use-pagination';
 import { useProviderOrdersQueryParams } from '@/hooks/use-provider-orders-query-params';
@@ -330,44 +330,20 @@ export function OrderDataTable({
         })}
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search order or customer..."
-            className="h-9 rounded-md border-border/70 pl-9 pr-9"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={clearSearch}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-              aria-label="Clear search"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-
+      <ProviderFilterBar
+        searchText={search}
+        onSearchChange={setSearch}
+        onSearchClear={clearSearch}
+        searchPlaceholder="Search order or customer..."
+        disableSearchClear={isFiltering}
+      >
         {(hasActiveFilters || search.trim().length > 0) && (
-          <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9 rounded-md border-border/70 bg-background/80 px-3"
-              onClick={resetFilters}
-              disabled={isFiltering}
-              aria-label="Reset filters"
-              title="Reset filters"
-            >
-              <RotateCcw className="mr-1.5 h-4 w-4" />
-              Reset filters
-            </Button>
-          </div>
+          <ResetFiltersButton
+            onClick={resetFilters}
+            disabled={isFiltering}
+          />
         )}
-      </div>
+      </ProviderFilterBar>
 
       <div aria-busy={isLoading}>
         {isLoading ? (
