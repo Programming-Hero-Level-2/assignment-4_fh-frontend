@@ -7,6 +7,7 @@ import type {
   OrderDetails,
   OrderDetailsResponse,
   OrderListResponse,
+  ProviderOrderStatusPayload,
 } from '@/types/order';
 import { getAccessToken } from '../auth';
 
@@ -126,6 +127,94 @@ export const checkoutOrder = async (
     return (await response.json().catch(() => null)) ?? null;
   } catch (err) {
     console.error('checkoutOrder error:', err);
+    throw err;
+  }
+};
+
+type GetProviderOrdersParams = {
+  page?: number;
+  pageSize?: number;
+};
+
+export const getProviderOrders = async (
+  params: GetProviderOrdersParams = {},
+): Promise<OrderListResponse> => {
+  const url = buildUrlWithQuery(`${API_BASE_URL}/provider/orders`, {
+    page: params.page ?? 1,
+    pageSize: params.pageSize ?? DEFAULT_ORDER_PAGE_SIZE,
+  });
+  try {
+    const response = await fetch(url, {
+      cache: 'no-store',
+      credentials: 'include',
+      headers: getAuthHeaders(await getAccessToken()),
+    });
+
+    const payload = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      return {
+        code: response.status,
+        success: false,
+        message: 'Failed to load provider orders',
+        data: [],
+      };
+    }
+
+    return {
+      data: payload?.data?.orders ?? payload?.data ?? [],
+      pagination: payload?.data?.pagination ?? payload?.pagination ?? undefined,
+      code: payload?.code ?? response.status,
+      success: payload?.success ?? true,
+      message: payload?.message ?? '',
+    };
+  } catch (err) {
+    console.error('getProviderOrders error:', err);
+    return {
+      code: 500,
+      success: false,
+      message: 'Failed to load provider orders',
+      data: [],
+    };
+  }
+};
+
+export type ProviderOrderStatusResult = {
+  code: number;
+  success: boolean;
+  message: string;
+};
+
+/** Advances/cancels a provider order. Throws with the API message on failure. */
+export const updateProviderOrderStatus = async (
+  orderId: string,
+  status: ProviderOrderStatusPayload,
+): Promise<ProviderOrderStatusResult> => {
+  const url = `${API_BASE_URL}/${encodeURIComponent(orderId)}/status`;
+
+  try {
+    const response = await fetch(url, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(await getAccessToken()),
+      },
+      body: JSON.stringify({ status }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => null);
+      throw new Error(errorData?.message || 'Failed to update order status');
+    }
+
+    return {
+      code: response.status,
+      success: true,
+      message: 'Order status updated',
+    };
+  } catch (err) {
+    console.error('updateProviderOrderStatus error:', err);
     throw err;
   }
 };

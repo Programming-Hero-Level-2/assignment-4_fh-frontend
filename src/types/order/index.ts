@@ -41,6 +41,13 @@ export type OrderDetailsResponse = {
   data: OrderDetails;
 };
 
+export type ProviderOrderStatusPayload =
+  | 'PLACED'
+  | 'PREPARING'
+  | 'DELIVERING'
+  | 'DELIVERED'
+  | 'CANCELLED';
+
 export type CheckoutPayload = {
   restaurantId: string;
   customerName: string;
