@@ -35,18 +35,11 @@ export type ProviderOrder = {
   paymentStatus: string | null;
 };
 
+// Only the fields this app reads are modelled; the endpoint sends more (ids,
+// price, image) but the provider table never shows them.
 type RawOrderItem = {
-  meal?: {
-    id: string;
-    slug: string;
-    name: string;
-    imageUrl: string | null;
-  };
-  mealId: string;
-  quantity: number;
-  id: string;
-  price: unknown;
-  orderId: string;
+  meal?: { name?: string };
+  quantity?: number;
 };
 
 type RawProviderOrder = {
@@ -118,6 +111,13 @@ export const nextStatusLabels: Partial<
 export const canCancelOrder = (status: ProviderOrderStatus): boolean =>
   status === 'placed' || status === 'preparing' || status === 'ready';
 
+/**
+ * Status-PATCH responses meaning the row is stale (the order already moved on,
+ * was cancelled elsewhere, or no longer exists), so the table must resync
+ * rather than offer a retry against the same wrong state.
+ */
+export const STALE_ORDER_STATUS_CODES = [400, 404, 409];
+
 export const toApiOrderStatus = (
   status: ProviderOrderStatus,
 ): ProviderOrderStatusPayload =>
@@ -152,7 +152,7 @@ export const normalizeProviderOrder = (raw: RawProviderOrder): ProviderOrder => 
     customerName: raw.customerName ?? raw.user?.name ?? 'Unknown customer',
     items: items.map((item) => ({
       name: item.meal?.name,
-      quantity: item.quantity,
+      quantity: Number(item.quantity ?? 0),
     })),
     total: Number(raw.total ?? raw.totalAmount ?? 0),
     status: normalizeOrderStatus(raw.status),

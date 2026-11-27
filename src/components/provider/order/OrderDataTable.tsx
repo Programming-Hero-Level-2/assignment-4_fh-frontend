@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CalendarDays,
@@ -36,6 +36,7 @@ import { updateProviderOrderStatus } from '@/services/order';
 import type { PaginationType } from '@/types';
 
 import { OrderCancelDialog } from './OrderCancelDialog';
+import { OrderStatusConfirmDialog } from './OrderStatusConfirmDialog';
 import { OrderTableSkeleton } from './OrderTableSkeleton';
 import {
   ORDER_STATUS_FILTERS,
@@ -48,6 +49,7 @@ import {
   nextStatusLabels,
   statusColors,
   statusLabels,
+  STALE_ORDER_STATUS_CODES,
   toApiOrderStatus,
   type ProviderOrder,
 } from './lib/order-utils';
@@ -75,6 +77,8 @@ type OrderDataTableProps = {
   pagination: PaginationType;
   statusFilter: OrderStatusFilter;
   searchText: string;
+  /** Row cap applied to the search fetch, set only when it cut results off. */
+  truncatedSearchAt?: number;
 };
 
 export function OrderDataTable({
@@ -82,6 +86,7 @@ export function OrderDataTable({
   pagination,
   statusFilter,
   searchText,
+  truncatedSearchAt,
 }: OrderDataTableProps) {
   const router = useRouter();
   const { handlePageChange, isPageChanging } = usePagination(pagination, {
@@ -97,7 +102,11 @@ export function OrderDataTable({
   const [search, setSearch] = useState(searchText);
   const [selectedOrder, setSelectedOrder] = useState<ProviderOrder | null>(null);
   const [cancelTarget, setCancelTarget] = useState<ProviderOrder | null>(null);
+  const [statusTarget, setStatusTarget] = useState<ProviderOrder | null>(null);
   const [updatingKey, setUpdatingKey] = useState<string | null>(null);
+  // State is async, so `isUpdating` alone cannot stop two clicks in the same
+  // tick from firing two PATCHes; this ref is set synchronously.
+  const submittingRef = useRef(false);
 
   const isUpdating = updatingKey !== null;
   const isLoading = isFiltering || isPageChanging;
@@ -136,19 +145,32 @@ export function OrderDataTable({
 
   const handleAdvanceStatus = async (order: ProviderOrder) => {
     const next = nextOrderStatus[order.status];
-    if (!next) return;
+    if (!next || submittingRef.current) return;
 
     const key = order.id || order.orderNumber;
+    submittingRef.current = true;
 
     try {
       setUpdatingKey(key);
-      await updateProviderOrderStatus(
+      const result = await updateProviderOrderStatus(
         order.id || order.orderNumber,
         toApiOrderStatus(next),
       );
 
+      if (!result.success) {
+        toast.error(result.message);
+
+        if (STALE_ORDER_STATUS_CODES.includes(result.code)) {
+          setStatusTarget(null);
+          router.refresh();
+        }
+
+        return;
+      }
+
       toast.success(`Order ${order.orderNumber} marked as ${statusLabels[next]}`);
       setSelectedOrder(null);
+      setStatusTarget(null);
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -158,6 +180,7 @@ export function OrderDataTable({
           : 'Failed to update order status',
       );
     } finally {
+      submittingRef.current = false;
       setUpdatingKey(null);
     }
   };
@@ -208,7 +231,7 @@ export function OrderDataTable({
         <div className="flex flex-col gap-0.5">
           {order.items.slice(0, 2).map((item, index) => (
             <span key={`${item.name ?? ''}-${index}`} className="text-xs">
-              {item.quantity}× {item.name ?? ''}
+              {item.quantity}× {item.name ?? '—'}
             </span>
           ))}
 
@@ -269,7 +292,7 @@ export function OrderDataTable({
                 size="sm"
                 className="h-7 px-3 rounded-lg text-xs whitespace-nowrap"
                 disabled={isUpdating}
-                onClick={() => handleAdvanceStatus(order)}
+                onClick={() => setStatusTarget(order)}
               >
                 {rowIsUpdating && (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -367,19 +390,26 @@ export function OrderDataTable({
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-muted-foreground">
-          {pagination.totalItems} {searchText ? 'matching ' : ''}order
-          {pagination.totalItems === 1 ? '' : 's'}
-          {pagination.totalPages > 1
-            ? ` · page ${pagination.currentPage} of ${pagination.totalPages}`
-            : ''}
-        </p>
+        <div>
+          <p className="text-xs text-muted-foreground">
+            {pagination.totalItems} {searchText ? 'matching ' : ''}order
+            {pagination.totalItems === 1 ? '' : 's'}
+            {pagination.totalPages > 1
+              ? ` · page ${pagination.currentPage} of ${pagination.totalPages}`
+              : ''}
+          </p>
+          {truncatedSearchAt ? (
+            <p className="text-[11px] text-muted-foreground/80">
+              Search covers the most recent {truncatedSearchAt} orders only.
+            </p>
+          ) : null}
+        </div>
 
         <Pagination
           currentPage={pagination.currentPage}
           totalPages={Math.max(1, pagination.totalPages)}
           onPageChange={handlePageChange}
-          disabled={isPageChanging}
+          disabled={isPageChanging || isFiltering}
         />
       </div>
 
@@ -387,10 +417,25 @@ export function OrderDataTable({
         order={selectedOrder}
         open={!!selectedOrder}
         onClose={() => setSelectedOrder(null)}
-        onAdvance={handleAdvanceStatus}
+        onAdvance={(order) => {
+          setSelectedOrder(null);
+          setStatusTarget(order);
+        }}
         onCancel={(order) => {
           setSelectedOrder(null);
           setCancelTarget(order);
+        }}
+        isUpdating={isUpdating}
+      />
+
+      <OrderStatusConfirmDialog
+        order={statusTarget}
+        open={!!statusTarget}
+        onClose={() => setStatusTarget(null)}
+        onConfirm={() => {
+          if (statusTarget) {
+            void handleAdvanceStatus(statusTarget);
+          }
         }}
         isUpdating={isUpdating}
       />
@@ -519,14 +564,14 @@ export function OrderDetailModal({
             <div className="space-y-2">
               {order.items.map((item, index) => (
                 <div
-                  key={`${item.name}-${index}`}
+                  key={`${item.name ?? ''}-${index}`}
                   className="flex items-center gap-2 text-sm"
                 >
                   <span className="shrink-0 w-6 h-6 rounded-full bg-muted flex items-center justify-center text-[11px] font-bold text-muted-foreground">
                     {item.quantity}
                   </span>
                   <span className="truncate text-xs font-medium">
-                    {item.name}
+                    {item.name ?? '—'}
                   </span>
                 </div>
               ))}

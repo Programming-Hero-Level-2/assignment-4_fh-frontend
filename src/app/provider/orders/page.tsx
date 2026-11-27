@@ -39,6 +39,9 @@ export default async function ProviderOrdersPage(
 
   let orders: ProviderOrder[];
   let pagination: PaginationType;
+  // Set when the status filter matches more rows than the search fetch allows,
+  // so the table can say that older orders were not searched.
+  let truncatedSearchAt: number | undefined;
 
   if (searchTerm) {
     // The endpoint ignores `search`/`name`, so fetch every row matching the
@@ -51,6 +54,8 @@ export default async function ProviderOrdersPage(
       Number.isFinite(totalItems) && totalItems > response.data.length;
 
     if (needsFullSet) {
+      truncatedSearchAt =
+        totalItems > MAX_SEARCH_ROWS ? MAX_SEARCH_ROWS : undefined;
       response = await getProviderOrders({
         page: 1,
         pageSize: Math.min(totalItems, MAX_SEARCH_ROWS),
@@ -132,6 +137,7 @@ export default async function ProviderOrdersPage(
           pagination={{ ...pagination, currentPage }}
           statusFilter={statusFilter}
           searchText={searchTerm}
+          truncatedSearchAt={truncatedSearchAt}
         />
       ) : (
         <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-5 py-4">

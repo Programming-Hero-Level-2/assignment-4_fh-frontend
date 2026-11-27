@@ -189,7 +189,12 @@ export type ProviderOrderStatusResult = {
   message: string;
 };
 
-/** Advances/cancels a provider order. Throws with the API message on failure. */
+/**
+ * Advances/cancels a provider order. HTTP failures come back as
+ * `success: false` with the API status/message — this is a server action, and a
+ * thrown custom error would lose its type across the client boundary. Network
+ * failures still throw.
+ */
 export const updateProviderOrderStatus = async (
   orderId: string,
   status: ProviderOrderStatusPayload,
@@ -209,7 +214,12 @@ export const updateProviderOrderStatus = async (
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => null);
-      throw new Error(errorData?.message || 'Failed to update order status');
+
+      return {
+        code: response.status,
+        success: false,
+        message: errorData?.message || 'Failed to update order status',
+      };
     }
 
     return {

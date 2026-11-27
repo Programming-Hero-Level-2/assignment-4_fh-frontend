@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Loader2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -8,7 +8,10 @@ import { AppModal } from '@/components/shared/AppModal';
 import { Button } from '@/components/ui/button';
 import { updateProviderOrderStatus } from '@/services/order';
 
-import type { ProviderOrder } from './lib/order-utils';
+import {
+  STALE_ORDER_STATUS_CODES,
+  type ProviderOrder,
+} from './lib/order-utils';
 
 type OrderCancelDialogProps = {
   order: ProviderOrder | null;
@@ -24,6 +27,8 @@ export function OrderCancelDialog({
   onCancelled,
 }: OrderCancelDialogProps) {
   const [isCancelling, setIsCancelling] = useState(false);
+  // Synchronous guard: two clicks in one tick would both pass a state check.
+  const cancellingRef = useRef(false);
 
   const handleClose = useCallback(() => {
     if (isCancelling) {
@@ -34,16 +39,31 @@ export function OrderCancelDialog({
   }, [isCancelling, onClose]);
 
   const handleCancelOrder = useCallback(async () => {
-    if (!order) {
+    if (!order || cancellingRef.current) {
       return;
     }
 
+    cancellingRef.current = true;
+
     try {
       setIsCancelling(true);
-      await updateProviderOrderStatus(
+      const result = await updateProviderOrderStatus(
         order.id || order.orderNumber,
         'CANCELLED',
       );
+
+      if (!result.success) {
+        toast.error(result.message);
+
+        // A 4xx means the order moved on elsewhere; resync instead of leaving
+        // a dialog open against a row that no longer matches the server.
+        if (STALE_ORDER_STATUS_CODES.includes(result.code)) {
+          onCancelled();
+          onClose();
+        }
+
+        return;
+      }
 
       toast.success(`Order ${order.orderNumber} cancelled`);
       onCancelled();
@@ -54,6 +74,7 @@ export function OrderCancelDialog({
         error instanceof Error ? error.message : 'Failed to cancel order',
       );
     } finally {
+      cancellingRef.current = false;
       setIsCancelling(false);
     }
   }, [order, onCancelled, onClose]);
