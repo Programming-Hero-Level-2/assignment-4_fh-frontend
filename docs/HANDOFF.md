@@ -214,6 +214,11 @@ Entry format:
 - **Verification:** `npx eslint` on the new file and all three callers → exit 0 (one pre-existing warning: `FLAG_LABELS` unused in `provider-meals-filters.tsx`). `npx tsc --noEmit` → 38 errors, unchanged, none in the touched files. Rendered with the auth cookie: `/provider/orders`, `/provider/meals`, `/provider/categories` all 200 with their placeholders ("Search order or customer...", "Search meals...", "Search categories..."); `/provider/orders?search=Steve` renders exactly one clear and one reset button, and the unfiltered page renders none.
 - **Open:** The meals bar previously stayed on one row at every width (`flex items-center gap-3`); it now stacks the Filters button under the field on narrow screens like the other two — a small intentional layout change. Not eyeballed in a browser.
 
+## 2026-11-27 — Real food names in provider orders table
+
+- **Change:** Removed the `?? 'Item'` fallback from `normalizeProviderOrder` in `src/components/provider/order/lib/order-utils.ts` (line 146). The `ProviderOrderItem.name` type was made optional and the UI in `OrderDataTable` now displays `{item.name ?? ''}` so that when a real menu item name is present it is shown, and when it is absent the cell simply renders empty instead of the generic "Item" placeholder.
+- **Verification:** `npx tsc --noEmit` → 38 errors (unchanged from baseline). `npx eslint` on the touched files → exit 0.
+
 ---
 
 ## 2026-11-27 — Double-clear bug in provider orders search (root cause + fix)

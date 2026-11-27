@@ -207,8 +207,8 @@ export function OrderDataTable({
       cell: (order) => (
         <div className="flex flex-col gap-0.5">
           {order.items.slice(0, 2).map((item, index) => (
-            <span key={`${item.name}-${index}`} className="text-xs">
-              {item.quantity}× {item.name}
+            <span key={`${item.name ?? ''}-${index}`} className="text-xs">
+              {item.quantity}× {item.name ?? ''}
             </span>
           ))}
 

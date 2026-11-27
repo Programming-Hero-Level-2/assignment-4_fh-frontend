@@ -16,7 +16,7 @@ export type ProviderOrderStatus =
   | 'cancelled';
 
 export type ProviderOrderItem = {
-  name: string;
+  name?: string;
   quantity: number;
 };
 
@@ -36,9 +36,17 @@ export type ProviderOrder = {
 };
 
 type RawOrderItem = {
-  menuItem?: { name?: string };
-  name?: string;
-  quantity?: number;
+  meal?: {
+    id: string;
+    slug: string;
+    name: string;
+    imageUrl: string | null;
+  };
+  mealId: string;
+  quantity: number;
+  id: string;
+  price: unknown;
+  orderId: string;
 };
 
 type RawProviderOrder = {
@@ -143,8 +151,8 @@ export const normalizeProviderOrder = (raw: RawProviderOrder): ProviderOrder => 
       raw.orderNumber ?? formatOrderNumber(raw.id ?? '', raw.orderId),
     customerName: raw.customerName ?? raw.user?.name ?? 'Unknown customer',
     items: items.map((item) => ({
-      name: item.menuItem?.name ?? item.name ?? 'Item',
-      quantity: Number(item.quantity ?? 0),
+      name: item.meal?.name,
+      quantity: item.quantity,
     })),
     total: Number(raw.total ?? raw.totalAmount ?? 0),
     status: normalizeOrderStatus(raw.status),
