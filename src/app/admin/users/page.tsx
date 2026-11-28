@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { mockUsers } from '@/data/mock-data';
+import { getUsers } from '@/services/user';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -193,10 +193,31 @@ function UserFormModal({
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState<UserType[]>(mockUsers);
-  const [statuses, setStatuses] = useState<Record<string, boolean>>(
-    Object.fromEntries(mockUsers.map((u) => [u.id, u.isActive])),
-  );
+  const [users, setUsers] = useState<UserType[]>([]);
+  const [statuses, setStatuses] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadUsers = async () => {
+      try {
+        const { users: apiUsers } = await getUsers({ page: 1, pageSize: 200 });
+        if (cancelled) return;
+        setUsers(apiUsers);
+        setStatuses(
+          Object.fromEntries(apiUsers.map((u) => [u.id, u.isActive])),
+        );
+      } catch {
+        // Keep current state if the request fails.
+      }
+    };
+
+    loadUsers();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [createOpen, setCreateOpen] = useState(false);

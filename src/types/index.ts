@@ -9,6 +9,18 @@ export type OrderStatus =
 
 export type UserRole = 'customer' | 'provider' | 'admin';
 
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  role: UserRole;
+  avatar?: string;
+  isActive: boolean;
+  createdAt: string;
+  orderCount?: number;
+};
+
 export interface Category {
   id: string;
   name: string;
