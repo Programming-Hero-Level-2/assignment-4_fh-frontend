@@ -10,34 +10,78 @@ import {
   updateUser,
   type UpdateUserPayload,
 } from '@/services/user';
-import { User } from '@/types';
+import { Pagination } from '@/components/customer/Pagination';
+import { User, PaginationType } from '@/types';
 import { Plus } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { usePagination } from '@/hooks/use-pagination';
 import { UserFilters } from './UserFilters';
 import { UserForm, UserFormModal } from './UserFormModal';
 import { UserRoleSummary } from './UserRoleSummary';
 import { UsersTable } from './UsersTable';
+import { UsersTableSkeleton } from './UsersTableSkeleton';
 import { RoleFilter } from './role-meta';
+
+const PAGE_SIZE = 8;
+
+const emptyPagination: PaginationType = {
+  totalItems: 0,
+  totalPages: 1,
+  currentPage: 1,
+  next: null,
+  prev: null,
+};
 
 export function AdminUsers() {
   const [users, setUsers] = useState<User[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [pagination, setPagination] = useState<PaginationType>(emptyPagination);
   const [statuses, setStatuses] = useState<Record<string, boolean>>({});
-  const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<User | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
 
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [, startTransition] = useTransition();
+
+  const search = searchParams.get('search') ?? '';
+  const roleParam = searchParams.get('role') ?? 'all';
+  const roleFilter: RoleFilter =
+    roleParam === 'customer' ||
+    roleParam === 'provider' ||
+    roleParam === 'admin'
+      ? roleParam
+      : 'all';
+
+  const { currentPage, totalPages, isPageChanging, handlePageChange } =
+    usePagination(pagination, { scrollOnPageChange: false });
+
   const loadUsers = useCallback(async () => {
+    setIsLoading(true);
     try {
-      const { users: apiUsers } = await getUsers({ page: 1, pageSize: 100 });
+      const { users: apiUsers, pagination: p } = await getUsers({
+        page: currentPage,
+        pageSize: PAGE_SIZE,
+        name: search.trim() || undefined,
+        role: roleFilter === 'all' ? undefined : roleFilter,
+      });
       setUsers(apiUsers);
+      setPagination(p ?? emptyPagination);
       setStatuses(Object.fromEntries(apiUsers.map((u) => [u.id, u.isActive])));
     } catch {
       // Keep current state if the request fails.
+    } finally {
+      setIsLoading(false);
     }
-  }, []);
+  }, [currentPage, search, roleFilter]);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,27 +97,37 @@ export function AdminUsers() {
     };
   }, [loadUsers]);
 
-  const filtered = useMemo(
-    () =>
-      users.filter((u) => {
-        const q = search.toLowerCase();
-        const matchSearch =
-          u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
-        const matchRole = roleFilter === 'all' || u.role === roleFilter;
-        return matchSearch && matchRole;
-      }),
-    [search, roleFilter, users],
-  );
-
   const counts = useMemo(
     () => ({
-      all: users.length,
+      all: pagination.totalItems,
       customer: users.filter((u) => u.role === 'customer').length,
       provider: users.filter((u) => u.role === 'provider').length,
       admin: users.filter((u) => u.role === 'admin').length,
     }),
-    [users],
+    [users, pagination.totalItems],
   );
+
+  const updateQuery = (updates: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    });
+    const queryString = params.toString();
+    startTransition(() => {
+      router.replace(queryString ? `${pathname}?${queryString}` : pathname, {
+        scroll: false,
+      });
+    });
+  };
+
+  const handleSearchChange = (value: string) => {
+    updateQuery({ search: value || null, page: null });
+  };
+
+  const handleRoleFilterChange = (value: RoleFilter) => {
+    updateQuery({ role: value === 'all' ? null : value, page: null });
+  };
 
   async function handleCreate(data: UserForm) {
     const result = await createUser({
@@ -142,7 +196,7 @@ export function AdminUsers() {
         <div>
           <h1 className="text-2xl font-bold">User Management</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {users.length} registered users
+            {pagination.totalItems} registered users
           </p>
         </div>
         <Button
@@ -159,19 +213,31 @@ export function AdminUsers() {
       {/* Filters */}
       <UserFilters
         search={search}
-        onSearchChange={setSearch}
+        onSearchChange={handleSearchChange}
         roleFilter={roleFilter}
-        onRoleFilterChange={setRoleFilter}
+        onRoleFilterChange={handleRoleFilterChange}
         counts={counts}
       />
 
       {/* Table */}
-      <UsersTable
-        users={filtered}
-        statuses={statuses}
-        onToggleStatus={toggleStatus}
-        onEdit={setEditTarget}
-        onDelete={setDeleteTarget}
+      {isLoading ? (
+        <UsersTableSkeleton />
+      ) : (
+        <UsersTable
+          users={users}
+          statuses={statuses}
+          onToggleStatus={toggleStatus}
+          onEdit={setEditTarget}
+          onDelete={setDeleteTarget}
+        />
+      )}
+
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={handlePageChange}
+        disabled={isPageChanging}
+        className="mt-2"
       />
 
       {/* Modals */}

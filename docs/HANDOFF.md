@@ -375,3 +375,43 @@ Entry format:
 - **Edit modal `UserFormModal` `mode==='edit'`:** add `SelectField name="status"` "Status" `ACTIVE|INACTIVE|SUSPENDED`, `UserForm.status?`, default `'ACTIVE'`, seeded `statuses[id]===false?'INACTIVE':'ACTIVE'`. `SelectField` shared (context `FormWrapper`). Not shown on create; `createUser` still `status:'ACTIVE'`. `setUserStatus` table toggle retained. 
 - **Touched:** `src/services/user/index.ts`, `src/app/admin/users/_components/UserFormModal.tsx`, `src/app/admin/users/_components/AdminUsers.tsx`. 
 - **Verification:** `npx.cmd tsc --noEmit` → **36**; `npx.cmd eslint` clean. Backend `PATCH /users/:id` `status` acceptance not live-tested.
+
+---
+
+## 2026-11-28 — Admin Users: server-side pagination (reuse provider `Pagination`/`usePagination`; no UI restyle)
+
+- **Q: pagination implemented?** No — was `page=1&pageSize=100` + local filter. **Now server-side.** 
+- **Probed `GET /users` (admin, read-only):** `page`, `pageSize`, `name`, `role`, `status` server filters work; **`role` must be UPPERCASE** (`role=ADMIN`→200 filtered; `role=admin`→500); `name=`→200; `status=ACTIVE`→200; `pageSize≤100`. 
+- **`src/services/user` `getUsers`:** `GetUsersParams` += `name`,`role`,`status`; `name.trim()||undefined`, `role.toUpperCase()`, `status`. 
+- **`AdminUsers`:** `PAGE_SIZE=8`; `pagination:PaginationType`; `usePagination(pagination,{scrollOnPageChange:false})` → `currentPage,totalPages,isPageChanging,handlePageChange`; `loadUsers` sends `page:currentPage`, `pageSize:8`, `name`, `role` (`'all'`→undefined); **set `pagination` from backend**; effect deps `[loadUsers]`. **Removed local `filtered`.** `name`/`roleFilter` now **server-side**; filter change → `handlePageChange(1)`. **Added `Pagination`** (`src/components/customer/Pagination`, reuse provider; `disabled={isPageChanging}`) after table. `UsersTable users={users}`. header `users.length`→`pagination.totalItems`. `counts.all=pagination.totalItems`; per-role counts now **page-scoped**; `counts`→`UserRoleSummary`/`UserFilters`. 
+- **Touched:** `src/services/user/index.ts`, `src/app/admin/users/_components/AdminUsers.tsx`. No restyle. 
+- **Verification:** `npx.cmd tsc --noEmit` → **36**; `npx.cmd eslint` clean. `/admin/users` + `?page=1` → 200. 
+- **Provider pattern notes (not copied verbatim):** provider orders is **async Server Component + URL `?page=`** + `Pagination`, `pageSize=8`, `PaginationType`, `parsePositivePage`, `MAX_SEARCH_ROWS=200`, **local-search-on-capped-fetch** because `/provider/orders` has **no server search**; admin `/users` has real `name`/`role` server filters, so server-side filtering used instead. Provider orders' **out-of-range page recovery** not added (check `/users?page=99`). **No server pagination for CRUD reloads... `loadUsers` reloads current page. 
+- **Open:** page-scoped `counts` vs totals; `Pagination` not shown until client fetch; `page` not URL-state for filters (filters local + page reset); `status` filter not sent (only `name`/`role`); **`counts` per-role page-scoped**; no `MAX_SEARCH_ROWS`.
+
+---
+
+## 2026-11-28 — Admin Users: URL-state server-side search + filter (own, NOT reusing provider hook; no UI change)
+
+- **Correction:** server-side `name`/`role` were already sent to backend, but **not added to URL query**. Now `?search=`,`?role=`,`?page=`. 
+- **Not reusing provider `useProviderOrdersQueryParams`; `ProviderFilterBar`; own minimal URL-state.** 
+- `AdminUsers`: `useSearchParams` `?search=`→`search`, `?role=`→`roleFilter` (`customer|provider|admin` else `all`); **removed local `search`/`roleFilter` `useState`.** `updateQuery(updates)` `URLSearchParams` `router.replace(...,{scroll:false})` in `useTransition`. `handleSearchChange`→`{search: value||null, page:null}`; `handleRoleFilterChange`→`{role: value==='all'?null:value, page:null}`. `UserFilters` unchanged. `loadUsers` `name`,`role`. 
+- `usePagination` (`?page=`) reused (still shared `use-pagination`, not provider orders hook). 
+- **Touched:** `src/app/admin/users/_components/AdminUsers.tsx`. **No markup/class change.** 
+- **Verification:** `npx.cmd tsc --noEmit` → **36**; `npx.cmd eslint` clean; `/admin/users?search=prov&role=provider` → 200. Backend `GET /users?name&role` verified. **No debounce**; `Pagination` `page` separate. 
+- **Open:** `search` key (not `name`); `role` key; `?search`/`?role` not read on server (client reads URL); no `intentRef`; no debounce; `page` reset on filter.
+
+---
+
+## 2026-11-28 — Admin Users: clear (X) button on search
+
+- `UserFilters`: `X` (lucide) clear button inside search, shown when `search` truthy; `aria-label="Clear search"`; `type="button"`; `onClick={()=>onSearchChange('')}` → `updateQuery({search:null,page:null})`. Matches provider `ProviderFilterBar`. Input `pl-9`→`pl-9 pr-9`. Search key `?search=`. No new prop. 
+- **Touched:** `src/app/admin/users/_components/UserFilters.tsx`. **Verification:** `tsc` 36; `eslint` clean.
+
+---
+
+## 2026-11-28 — Admin Users: loading skeleton while loading (reuse shared `Skeleton`; no UI restyle)
+
+- `isLoading` `useState(true)`, `loadUsers` `setIsLoading(true)` + `finally setIsLoading(false)`. Render `{isLoading ? <UsersTableSkeleton/> : <UsersTable/>}`. Pagination `disabled={isPageChanging}` kept. 
+- **`UsersTableSkeleton.tsx`** new: provider `OrderTableSkeleton` pattern + shared `Skeleton`, but **admin users' own `<table>` markup + headers** (User/Phone/Role/Orders/Joined/Status/Actions) — provider `OrderTableSkeleton` uses `ui/table` + order headers + `aria-label="Loading orders"`, **not reused** (no UI change). `role="status"` `aria-label="Loading users"`, `rows=8`. 
+- **Touched:** `AdminUsers.tsx`, new `UsersTableSkeleton.tsx`. **Verification:** `tsc` 36; `eslint` clean.

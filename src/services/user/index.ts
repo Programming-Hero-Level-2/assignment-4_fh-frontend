@@ -23,6 +23,9 @@ type ApiUser = {
 export type GetUsersParams = {
   page?: number;
   pageSize?: number;
+  name?: string;
+  role?: string;
+  status?: string;
 };
 
 export type UsersPage = {
@@ -62,6 +65,9 @@ export const getUsers = async (
   const url = buildUrlWithQuery(`${API_BASE_URL}/users`, {
     page,
     pageSize: Math.min(params.pageSize ?? 10, 100),
+    name: params.name?.trim() || undefined,
+    role: params.role ? params.role.toUpperCase() : undefined,
+    status: params.status,
   });
 
   try {
