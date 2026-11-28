@@ -60,7 +60,7 @@ export const getUsers = async (
 
   const url = buildUrlWithQuery(`${API_BASE_URL}/users`, {
     page,
-    pageSize: params.pageSize ?? 10,
+    pageSize:  10,
   });
 
   try {
