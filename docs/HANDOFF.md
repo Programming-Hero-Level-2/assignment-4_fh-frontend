@@ -457,3 +457,75 @@ Entry format:
 - **Fix:** `deliveryFee = Number(raw.deliveryFee ?? max(0, total - subtotal))`, `subtotal=Σ(item.menuItem?.price ?? item.meal?.price ?? item.price ?? 0)*(quantity ?? 0)`. e.g. total 51 − item 3 = **48**. If backend `deliveryFee` present, it wins. `@/types` `Order.deliveryFee:number`; `menuItem.price=Number(menuItem.price ?? meal.price ?? item.price ?? 0)`. 
 - **Touched:** `src/services/order/index.ts`. `OrderDetailModal` `Subtotal=order.total-order.deliveryFee`, `Delivery fee`, `Total`. **No UI change.** 
 - **Verification:** `tsc` 36; `eslint` clean. Runtime rows not browser-verified. **Caveat:** `total - Σitem.price` inference; can't fully confirm `deliveryFee` semantics (backend omits it).
+
+---
+
+## 2026-11-28 — Admin Orders: server-side pagination (reuse user `Pagination`/`usePagination`; no UI broken)
+
+- `GET /admin/all`. `PAGE_SIZE=8`; `pagination:PaginationType`; `usePagination(pagination,{scrollOnPageChange:false})`→`currentPage,totalPages,isPageChanging,handlePageChange`. `loadOrders` `page:currentPage`, `pageSize:8`, **`status: tab==='all'?undefined:tab`**, set `pagination`, deps `[currentPage,tab]`. Removed `page:1,pageSize:100`. **`Pagination` added after table** (reused `src/components/customer/Pagination`, `disabled={isPageChanging}`); `@/types` `PaginationType`. 
+- **Local `search` + `matchTab` kept** + `filtered`; `counts` `orders` page-scoped; `filtered` `orders`. No restyle; `OrderDetailModal` unchanged. 
+- **`getAdminOrders`.** `status→UPPER`, `pageSize≤100`. **`/admin/all`.** 
+- **Touched:** `src/app/admin/orders/page.tsx`. 
+- **Verification:** `npx.cmd tsc --noEmit` → **36**; `npx.cmd eslint` clean. **No UI broken.** 
+- **Caveat:** search applied on current page (local) while paging backend; `status` server + `matchTab` local; page-scoped counts; `?page=`.
+
+---
+
+## 2026-11-28 � Fix admin orders pagination (`usePagination` URL precedence + tab page reset)
+
+- **Goal:** `/admin/orders` pagination not working; find root cause and fix.
+- **Root cause:** `usePagination` preferred server `pagination.currentPage` over the `?page=` URL param (`src/hooks/use-pagination.ts`). `PaginationType.currentPage` is always non-null, so `handlePageChange`'s `router.replace(?page=N)` changed nothing, `currentPage` never changed, the client page's `[currentPage, tab]` effect never re-fetched, and `getAdminOrders` was only ever called with `page=1`. Backend `GET /admin/all` pagination verified correct live (`totalItems`/`totalPages`/`currentPage` echoed, `page=2` returns next rows, `next`/`prev` page numbers). Same defect also broke `/admin/users`, which shares the hook.
+- **Fix (no UI change):** `currentPage = parsePositiveNumber(searchParams.get('page'), pagination?.currentPage ?? 1)` � URL `?page=` now wins, `pagination.currentPage` is fallback. Admin orders: status-tab `onClick` also calls `handlePageChange(1)` so switching tab resets to page 1. Shared hook still safe for provider orders/meals (server components whose `pagination.currentPage` always equals `?page=`) and `usePagination()` no-pagination callers.
+- **Touched:** `src/hooks/use-pagination.ts`, `src/app/admin/orders/page.tsx`.
+- **Verification:** `npx.cmd tsc --noEmit` ? **36 before/after, identical baseline**, no errors in touched files; `npx.cmd eslint` on both files ? 0 errors (1 pre-existing `scrollOnPageChange` unused warning); `/admin/orders` SSR ? 200 with real admin `access_token` cookie. **Not verified:** pager click-through in a real browser (no E2E; SSR can't show `router.replace` + `useEffect` refetch).
+- **Skipped (pre-existing, unchanged):** admin orders tab/search are not URL state; local search filters current page only; out-of-range `?page=N` not auto-recovered on admin orders (pager clamps on click, `handlePageChange` reads `totalPages`); page-scoped counts.
+
+---
+
+## 2026-11-28 � Fix prev-page stuck on admin orders (explicit `?page=1`)
+
+- **Symptom:** after URL-precedence fix, Next works but Previous stuck on page 2.
+- **Root cause:** `handlePageChange(1)` called `updateQueryParams({page: null})`, deleting `?page`; `currentPage = parse(URL ?? stale pagination.currentPage=2)` ? still 2 ? `[currentPage, tab]` effect didn't re-fire. (Page 2?3 worked because `page=3` was explicit; page 2?1 was represented by *absence* of `page`.)
+- **Fix:** `updateQueryParams({ page: String(normalizedPage) })` � always write explicit `page`, never delete. `src/hooks/use-pagination.ts` only.
+- **Safe for other consumers:** `page=1` explicit is read as 1 by provider orders/meals server `parsePositiveNumber`, admin users, home; filter-change resets still clear `page` independently.
+- **Verification:** `npx.cmd tsc --noEmit` ? **36 baseline**, none in touched file; `npx.cmd eslint src/hooks/use-pagination.ts` ? 0 errors (1 pre-existing `scrollOnPageChange` unused). Not browser-clicked.
+
+---
+
+## 2026-11-28 � Admin orders: loading skeleton (matches admin users)
+
+- **Goal:** show a skeleton table while `/admin/orders` re-fetches, reusing the admin-users pattern.
+- **Touched:** `src/app/admin/orders/_components/OrderTableSkeleton.tsx` (new; `_components/` route-local), `src/app/admin/orders/page.tsx`.
+- **Decision:** `isLoading` `useState(true)`; `loadOrders` `setIsLoading(true)` + `finally if(!cancelled) setIsLoading(false)`; render `{isLoading ? <OrderTableSkeleton rows={PAGE_SIZE}/> : <table�>}`; `Pagination` kept outside, unchanged. Skeleton mirrors `UsersTableSkeleton` (`UsersTableSkeleton.tsx`): shared `Skeleton`, `rounded-2xl border bg-card shadow-sm`, `bg-muted/40` header, `role="status"` `aria-label="Loading orders"`, `rows=8`, but admin orders' own 8 columns + `<table>` markup (not reusing users' component). No restyle.
+- **Verification:** `npx.cmd tsc --noEmit` ? **36 baseline**, none in touched files; `npx.cmd eslint src/app/admin/orders` ? clean. Not observed in a browser.
+
+---
+
+## 2026-11-28 � Admin orders: server-side filtering (search + status), no UI change
+
+- **Goal:** apply search + status filtering server-side, no UI change.
+- **Backend reality (probed as admin, read-only):** `GET /admin/all` supports `status` (UPPERCASE; lowercase ? 500; `ORDER_STATUSES` 5), `page`, `pageSize=100`; **no text-search param** (`search/name/q/keyword/orderNumber/customer/customerName/restaurant/provider/providerName/restaurantName/orderNo/filter[...]` all ignored). Status filter was **already** server-side; search was client-side `matchSearch`.
+- **Service (`src/services/order/index.ts`):** `GetAdminOrdersParams += search`. `getAdminOrders` `search` ? **`getAdminOrders` server action filters server-side**: upstream `status`, pull all upstream pages (`pageSize=100` loop over `pagination.totalPages`), match `id`/`restaurantName`/`userId` lowercase `includes` (same fields as removed client `matchSearch`), re-paginate (`totalItems`/`totalPages`/`currentPage`/`next`/`prev`, `PAGE_SIZE`). No-search path unchanged. `ADMIN_ORDERS_MAX_PAGE_SIZE=100`. factored `fetchUpstreamPage`. Nothing returns raw unfiltered while claiming server filtering.
+- **Page (`src/app/admin/orders/page.tsx`):** removed client `filtered`/`matchTab`/`matchSearch` (`useMemo` dropped); render `orders`; `filtered`?`orders`. Search input **unchanged markup**, `onChange` also `handlePageChange(1)` (reset to page 1); effect `[currentPage, tab, search]`, sends `search`. `setTab` already resets page + server `status`. Loading skeleton + `Pagination` intact.
+- **Verification:** `npx.cmd tsc --noEmit` ? **36 baseline**, none in touched files; `npx.cmd eslint src/app/admin/orders src/services/order` ? clean. Backend probes for status + all search-param names. **Not verified in browser** (no E2E); note server-action search re-issues upstream fetch per keystroke, no debounce.
+- **Open:** search matches `id`/`restaurantName`/`userId` only (not `orderNumber`/customer name); local `countFor` tab counts remain page-scoped; `matchTab` removal relies on upstream `status`.
+
+---
+
+## 2026-11-28 — Admin orders status filter driven by `?status=` query (no UI change)
+
+- **Goal:** make the status filter query-driven/server-side; earlier `matchTab` was client-only in the committed tree.
+- **Touched:** `src/app/admin/orders/page.tsx` only. No markup/class changes.
+- **Decision:** dropped the local `tab` state; `tab` now derives from `?status=` via `useSearchParams` + `isStatusTab()` (validated against `STATUS_TABS`, invalid/missing → `'all'`). Tab clicks write `status` and `page=1` in one `router.replace`, so the effect refetches via `getAdminOrders({ status })` → `GET /admin/all?status=<UPPER>`; `services/order` already uppercases the param. Live admin probe: all → 12 orders, `status=PLACED` → 6, `status=CANCELLED` → 3, so the backend genuinely filters. `search` stays local (no text-search endpoint).
+- **Verification:** `npx.cmd tsc --noEmit` → 36 errors (baseline unchanged, none in touched file); `npx.cmd eslint src/app/admin/orders/page.tsx` → exit 0. Not browser-clicked (no E2E; SSR cannot show `router.replace`).
+- **Open:** tab counts remain page-scoped; `search` still filters the loaded page only.
+
+---
+
+## 2026-11-28 — Admin orders: server-side search + reset filter button
+
+- **Goal:** move search off the loaded client page into the server action, and add a one-click way back to the unfiltered list.
+- **Touched:** `src/services/order/index.ts`, `src/app/admin/orders/page.tsx`. No restyle beyond the requested reset control.
+- **Decision:** `GET /admin/all` ignores every text-search param (probed: `?search=zzz` returns the same 12 rows), so `getAdminOrders` now does the match inside the `'use server'` action: `fetchRawAdminOrders()` pulls the status-filtered set page by page (`pageSize=100`), `matchesAdminSearch()` checks `id`/`restaurantName`/`userId` (same fields the old client filter used), then re-paginates to the requested `page`/`pageSize`. `GetAdminOrdersParams.search` added; no-search path still issues one request with the caller's `pageSize`. `fetchRawAdminOrders`/`matchesAdminSearch` stay module-local (`'use server'` may only export async functions). Page: `?search=` joins `?status=` as URL state, the effect sends both, `filtered` is deleted and the table renders `orders`, and a `RotateCcw` "Reset filters" `Button` shows only while a filter is active — it clears `status`, `search` and `page` in one `router.replace`. Both filter writes and the pager use explicit `page=1`/page values so a pending navigation cannot compose on stale params.
+- **Verification:** `npx.cmd tsc --noEmit` → 36 errors (baseline, none in touched files); `npx.cmd eslint` on both files → exit 0. Live probes: backend ignores `search`; an 8-char `userId` fragment matched 11/12 rows through the same predicate (page 1 = 8 rows); `/admin/orders` → 200 with no reset button, `?search=zzz` and `?status=placed` → 200 with exactly the reset button. **Not verified in a browser:** no E2E suite, so the search debounce-free keystroke → URL → refetch cycle and the reset click were not exercised (SSR only proves the button renders).
+- **Open:** no debounce (each settled keystroke re-fetches every upstream page); search is capped at 20 upstream pages (2000 orders); tab counts remain page-scoped; direct `?search=…&page=N` past the last page is not auto-recovered.

@@ -353,6 +353,7 @@ export type GetAdminOrdersParams = {
   page?: number;
   pageSize?: number;
   status?: OrderStatus;
+  search?: string;
 };
 
 export type AdminOrdersPage = {
@@ -368,15 +369,23 @@ const emptyOrdersPagination = (page: number): PaginationType => ({
   prev: null,
 });
 
-export const getAdminOrders = async (
-  params: GetAdminOrdersParams = {},
-): Promise<AdminOrdersPage> => {
-  const page = params.page ?? 1;
+const ADMIN_ORDERS_MAX_PAGE_SIZE = 100;
 
+type RawAdminOrdersPage = {
+  orders: ApiOrder[];
+  pagination?: PaginationType;
+};
+
+const fetchRawAdminOrders = async (
+  page: number,
+  pageSize: number,
+  status?: OrderStatus,
+): Promise<RawAdminOrdersPage | null> => {
+  // `GET /admin/all` honours `status` but has no text-search param.
   const url = buildUrlWithQuery(`${API_BASE_URL}/admin/all`, {
     page,
-    pageSize: Math.min(params.pageSize ?? DEFAULT_ORDER_PAGE_SIZE, 100),
-    status: params.status ? params.status.toUpperCase() : undefined,
+    pageSize,
+    status: status ? status.toUpperCase() : undefined,
   });
 
   try {
@@ -386,12 +395,9 @@ export const getAdminOrders = async (
       headers: getAuthHeaders(await getAccessToken()),
     });
 
+    if (!response.ok) return null;
+
     const payload = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      return { orders: [], pagination: emptyOrdersPagination(page) };
-    }
-
     const data = payload?.data ?? {};
     const rawOrders = Array.isArray(data.orders)
       ? data.orders
@@ -399,13 +405,75 @@ export const getAdminOrders = async (
         ? data
         : [];
 
-    return {
-      orders: rawOrders.map((order: ApiOrder) => normalizeAdminOrder(order)),
-      pagination: data.pagination ?? emptyOrdersPagination(page),
-    };
+    return { orders: rawOrders, pagination: data.pagination ?? undefined };
   } catch {
-    return { orders: [], pagination: emptyOrdersPagination(page) };
+    return null;
   }
+};
+
+const matchesAdminSearch = (order: ApiOrder, query: string) =>
+  [order.id, order.restaurantName, order.userId].some((value) =>
+    (value ?? '').toLowerCase().includes(query),
+  );
+
+export const getAdminOrders = async (
+  params: GetAdminOrdersParams = {},
+): Promise<AdminOrdersPage> => {
+  const page = params.page ?? 1;
+  const pageSize = Math.min(
+    params.pageSize ?? DEFAULT_ORDER_PAGE_SIZE,
+    ADMIN_ORDERS_MAX_PAGE_SIZE,
+  );
+  const query = (params.search ?? '').trim().toLowerCase();
+
+  if (!query) {
+    const result = await fetchRawAdminOrders(page, pageSize, params.status);
+    if (!result) return { orders: [], pagination: emptyOrdersPagination(page) };
+
+    return {
+      orders: result.orders.map(normalizeAdminOrder),
+      pagination: result.pagination ?? emptyOrdersPagination(page),
+    };
+  }
+
+  // No search endpoint: match inside the server action over the status-filtered set.
+  const first = await fetchRawAdminOrders(
+    1,
+    ADMIN_ORDERS_MAX_PAGE_SIZE,
+    params.status,
+  );
+  if (!first) return { orders: [], pagination: emptyOrdersPagination(page) };
+
+  const totalPages = first.pagination?.totalPages ?? 1;
+  const rawOrders = [...first.orders];
+
+  // ponytail: 20-page (2000-order) ceiling; a broken pagination response cannot loop forever.
+  for (let p = 2; p <= Math.min(totalPages, 20); p += 1) {
+    const result = await fetchRawAdminOrders(
+      p,
+      ADMIN_ORDERS_MAX_PAGE_SIZE,
+      params.status,
+    );
+    if (!result) break;
+    rawOrders.push(...result.orders);
+  }
+
+  const matching = rawOrders.filter((order) => matchesAdminSearch(order, query));
+  const totalItems = matching.length;
+  const filteredTotalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const currentPage = Math.min(Math.max(page, 1), filteredTotalPages);
+  const start = (currentPage - 1) * pageSize;
+
+  return {
+    orders: matching.slice(start, start + pageSize).map(normalizeAdminOrder),
+    pagination: {
+      totalItems,
+      totalPages: filteredTotalPages,
+      currentPage,
+      next: currentPage < filteredTotalPages ? currentPage + 1 : null,
+      prev: currentPage > 1 ? currentPage - 1 : null,
+    },
+  };
 };
 
 // Single order (view-only): `GET /orders/:id`.

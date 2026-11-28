@@ -1,8 +1,11 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { getAdminOrders } from '@/services/order';
-import { OrderStatus } from '@/types';
+import { Pagination } from '@/components/customer/Pagination';
+import { usePagination } from '@/hooks/use-pagination';
+import { OrderStatus, PaginationType } from '@/types';
 import type { Order } from '@/types';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -24,8 +27,10 @@ import {
   CalendarDays,
   Clock,
   MessageSquare,
+  RotateCcw,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { OrderTableSkeleton } from './_components/OrderTableSkeleton';
 
 const STATUS_TABS: { key: OrderStatus | 'all'; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -35,6 +40,9 @@ const STATUS_TABS: { key: OrderStatus | 'all'; label: string }[] = [
   { key: 'delivered', label: 'Delivered' },
   { key: 'cancelled', label: 'Cancelled' },
 ];
+
+const isStatusTab = (value: string | null): value is OrderStatus | 'all' =>
+  STATUS_TABS.some((tab) => tab.key === value);
 
 function statusStyle(status: OrderStatus) {
   const map: Record<string, string> = {
@@ -212,25 +220,65 @@ function OrderDetailModal({
   );
 }
 
+const PAGE_SIZE = 8;
+
+const emptyPagination: PaginationType = {
+  totalItems: 0,
+  totalPages: 1,
+  currentPage: 1,
+  next: null,
+  prev: null,
+};
+
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
-  const [search, setSearch] = useState('');
-  const [tab, setTab] = useState<OrderStatus | 'all'>('all');
+  const [isLoading, setIsLoading] = useState(true);
+  const [pagination, setPagination] = useState<PaginationType>(emptyPagination);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const rawStatus = searchParams.get('status');
+  // `?status=` and `?search=` are the filter sources of truth; the service sends both to the API.
+  const tab: OrderStatus | 'all' = isStatusTab(rawStatus) ? rawStatus : 'all';
+  const search = searchParams.get('search') ?? '';
+  const hasActiveFilters = tab !== 'all' || search.length > 0;
+
+  const updateQuery = (updates: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    });
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  const handleResetFilters = () =>
+    updateQuery({ status: null, search: null, page: '1' });
+
+  const { currentPage, totalPages, isPageChanging, handlePageChange } =
+    usePagination(pagination, { scrollOnPageChange: false });
 
   useEffect(() => {
     let cancelled = false;
 
     const loadOrders = async () => {
+      setIsLoading(true);
       try {
-        const { orders: apiOrders } = await getAdminOrders({
-          page: 1,
-          pageSize: 100,
+        const { orders: apiOrders, pagination: p } = await getAdminOrders({
+          page: currentPage,
+          pageSize: PAGE_SIZE,
+          status: tab === 'all' ? undefined : tab,
+          search: search || undefined,
         });
         if (cancelled) return;
         setOrders(apiOrders);
+        setPagination(p ?? emptyPagination);
       } catch {
         // Keep current state if the request fails.
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
     };
 
@@ -239,22 +287,9 @@ export default function AdminOrdersPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [currentPage, tab, search]);
 
-  const filtered = useMemo(
-    () =>
-      orders.filter((o) => {
-        const q = search.toLowerCase();
-        const matchSearch =
-          o.id.toLowerCase().includes(q) ||
-          o.restaurantName.toLowerCase().includes(q) ||
-          o.userId.toLowerCase().includes(q);
-        const matchTab = tab === 'all' || o.status === tab;
-        return matchSearch && matchTab;
-      }),
-    [search, tab, orders],
-  );
-
+  // Both `status` and `search` are filtered in the service (server action).
   const countFor = (key: OrderStatus | 'all') =>
     key === 'all'
       ? orders.length
@@ -269,15 +304,32 @@ export default function AdminOrdersPage() {
         </p>
       </div>
 
-      {/* Search */}
-      <div className="relative max-w-xs">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Search orders…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9 h-9 rounded-xl"
-        />
+      {/* Search + reset */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative max-w-xs">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search orders…"
+            value={search}
+            onChange={(e) =>
+              updateQuery({ search: e.target.value || null, page: '1' })
+            }
+            className="pl-9 h-9 rounded-xl"
+          />
+        </div>
+        {hasActiveFilters && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleResetFilters}
+            aria-label="Reset filters"
+            title="Reset filters"
+            className="h-9 rounded-md border-border/70 bg-background/80 px-3"
+          >
+            <RotateCcw className="mr-1.5 h-4 w-4" />
+            Reset filters
+          </Button>
+        )}
       </div>
 
       {/* Status tabs */}
@@ -285,7 +337,9 @@ export default function AdminOrdersPage() {
         {STATUS_TABS.map(({ key, label }) => (
           <button
             key={key}
-            onClick={() => setTab(key)}
+            onClick={() =>
+              updateQuery({ status: key === 'all' ? null : key, page: '1' })
+            }
             className={cn(
               'shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all',
               tab === key
@@ -300,6 +354,9 @@ export default function AdminOrdersPage() {
       </div>
 
       {/* Table */}
+      {isLoading ? (
+        <OrderTableSkeleton rows={PAGE_SIZE} />
+      ) : (
       <div className="rounded-2xl border bg-card shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -316,7 +373,7 @@ export default function AdminOrdersPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((order) => (
+              {orders.map((order) => (
                 <tr
                   key={order.id}
                   className="border-b last:border-0 hover:bg-muted/30 transition-colors"
@@ -375,12 +432,21 @@ export default function AdminOrdersPage() {
             </tbody>
           </table>
         </div>
-        {filtered.length === 0 && (
+        {orders.length === 0 && (
           <p className="text-center text-sm text-muted-foreground py-12">
             No orders found.
           </p>
         )}
       </div>
+      )}
+
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={handlePageChange}
+        disabled={isPageChanging}
+        className="mt-2"
+      />
 
       {/* Order Detail Modal */}
       <OrderDetailModal

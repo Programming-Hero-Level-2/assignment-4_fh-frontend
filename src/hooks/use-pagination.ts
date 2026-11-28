@@ -31,9 +31,10 @@ export function usePagination(
   // transition and consumers can show a loading state until the new page renders.
   const [isPageChanging, startTransition] = useTransition();
   const pageParam = 'page';
-  const currentPage =
-    pagination?.currentPage ??
-    parsePositiveNumber(searchParams.get(pageParam), 1);
+  const currentPage = parsePositiveNumber(
+    searchParams.get(pageParam),
+    pagination?.currentPage ?? 1,
+  );
   const totalPages = pagination?.totalPages ?? 1;
 
   const nextPage =
@@ -73,7 +74,7 @@ export function usePagination(
       );
 
       updateQueryParams({
-        page: normalizedPage > 1 ? String(normalizedPage) : null,
+        page: String(normalizedPage),
       });
     },
     [totalPages, updateQueryParams],
