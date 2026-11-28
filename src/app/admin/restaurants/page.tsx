@@ -1,8 +1,14 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { restaurants, categories } from '@/data/mock-data';
+import { categories } from '@/data/mock-data';
+import {
+  createRestaurant,
+  deleteRestaurant,
+  getAdminRestaurants,
+  updateRestaurant,
+} from '@/services/restaurant';
 
 const CUISINE_OPTIONS = categories.map((c) => c.name);
 import { Input } from '@/components/ui/input';
@@ -35,10 +41,16 @@ import {
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import type { Restaurant } from '@/types';
+import { RestaurantsSkeleton } from './_components/RestaurantsSkeleton';
 
 // ─── Extended type with local isOpen state ────────────────────────────────────
 
-type RestaurantItem = Restaurant & { isOpen: boolean };
+type RestaurantItem = Restaurant & {
+  isOpen: boolean;
+  priceRange: 'budget' | 'mid' | 'premium';
+  categories?: string[];
+  featured?: boolean;
+};
 
 type RestaurantForm = {
   name: string;
@@ -267,14 +279,42 @@ function RestaurantFormModal({
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AdminRestaurantsPage() {
-  const [items, setItems] = useState<RestaurantItem[]>(
-    restaurants.map((r) => ({ ...r, isOpen: r.isOpen ?? true })),
-  );
+  const [items, setItems] = useState<RestaurantItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<RestaurantItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<RestaurantItem | null>(null);
   const [toggleTarget, setToggleTarget] = useState<RestaurantItem | null>(null);
+
+  const loadRestaurants = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const result = await getAdminRestaurants();
+      if (!result.success) {
+        toast.error(result.message || 'Failed to load restaurants');
+        return null;
+      }
+      return result.restaurants;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const run = async () => {
+      const list = await loadRestaurants();
+      if (!cancelled && list) setItems(list);
+    };
+
+    run();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loadRestaurants]);
 
   const filtered = useMemo(
     () =>
@@ -299,58 +339,45 @@ export default function AdminRestaurantsPage() {
   );
 
   async function handleCreate(data: RestaurantForm) {
-    await new Promise((r) => setTimeout(r, 700));
-    const newRestaurant: RestaurantItem = {
-      id: 'r' + Date.now(),
-      name: data.name,
-      slug: data.name.toLowerCase().replace(/\s+/g, '-'),
-      image: '',
-      banner: '',
-      cuisine: data.cuisine,
-      rating: 0,
-      reviewCount: 0,
-      deliveryTime: data.deliveryTime,
-      deliveryFee: Number(data.deliveryFee),
-      minOrder: Number(data.minOrder),
-      isVeg: false,
-      isOpen: true,
-      address: data.address,
-      categories: [],
-      priceRange: data.priceRange as Restaurant['priceRange'],
-      featured: false,
-      tags: [],
-    };
-    setItems((prev) => [newRestaurant, ...prev]);
+    const result = await createRestaurant(data);
+    if (!result.success) {
+      toast.error(result.message || `Failed to add "${data.name}"`);
+      return;
+    }
     toast.success(`"${data.name}" added`);
     setCreateOpen(false);
+    const list = await loadRestaurants();
+    if (list) setItems(list);
   }
 
   async function handleEdit(data: RestaurantForm) {
-    await new Promise((r) => setTimeout(r, 700));
-    setItems((prev) =>
-      prev.map((r) =>
-        r.id === editTarget?.id
-          ? {
-              ...r,
-              name: data.name,
-              address: data.address,
-              cuisine: data.cuisine,
-              deliveryTime: data.deliveryTime,
-              deliveryFee: Number(data.deliveryFee),
-              minOrder: Number(data.minOrder),
-              priceRange: data.priceRange as Restaurant['priceRange'],
-            }
-          : r,
-      ),
-    );
+    const id = editTarget?.id;
+    if (!id) return;
+
+    const result = await updateRestaurant(id, data);
+    if (!result.success) {
+      toast.error(result.message || `Failed to update "${data.name}"`);
+      return;
+    }
     toast.success(`"${data.name}" updated`);
     setEditTarget(null);
+    const list = await loadRestaurants();
+    if (list) setItems(list);
   }
 
-  function handleDelete() {
-    setItems((prev) => prev.filter((r) => r.id !== deleteTarget?.id));
-    toast.success(`"${deleteTarget?.name}" deleted`);
+  async function handleDelete() {
+    const target = deleteTarget;
+    if (!target) return;
+
+    const result = await deleteRestaurant(target.id);
+    if (!result.success) {
+      toast.error(result.message || `Failed to delete "${target.name}"`);
+      return;
+    }
+    toast.success(`"${target.name}" deleted`);
     setDeleteTarget(null);
+    const list = await loadRestaurants();
+    if (list) setItems(list);
   }
 
   function confirmToggle() {
@@ -433,8 +460,11 @@ export default function AdminRestaurantsPage() {
       </div>
 
       {/* Card grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filtered.map((restaurant) => (
+      {isLoading ? (
+        <RestaurantsSkeleton />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map((restaurant) => (
           <div
             key={restaurant.id}
             className="group rounded-2xl border bg-card p-5 flex flex-col gap-3 hover:shadow-md transition-shadow relative"
@@ -536,10 +566,11 @@ export default function AdminRestaurantsPage() {
               />
             </div>
           </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
-      {filtered.length === 0 && (
+      {!isLoading && filtered.length === 0 && (
         <p className="text-center text-sm text-muted-foreground py-12">
           No restaurants found.
         </p>
