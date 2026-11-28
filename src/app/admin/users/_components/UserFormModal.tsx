@@ -8,7 +8,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { FormWrapper, TextInputField } from '@/components/shared/form';
+import {
+  FormWrapper,
+  SelectField,
+  TextInputField,
+} from '@/components/shared/form';
 import { LoadingButton } from '@/components/shared/LoadingButton';
 import { cn } from '@/lib/utils';
 import { useEffect } from 'react';
@@ -18,9 +22,16 @@ import { getRoleMeta, USER_ROLES } from './role-meta';
 export type UserForm = {
   name: string;
   email: string;
-  phone: string;
+  phone?: string;
   role: string;
+  status?: string;
 };
+
+const USER_STATUS_OPTIONS = [
+  { label: 'Active', value: 'ACTIVE' },
+  { label: 'Inactive', value: 'INACTIVE' },
+  { label: 'Suspended', value: 'SUSPENDED' },
+];
 
 export function UserFormModal({
   open,
@@ -41,6 +52,7 @@ export function UserFormModal({
       email: '',
       phone: '',
       role: 'customer',
+      status: 'ACTIVE',
       ...defaultValues,
     },
   });
@@ -60,6 +72,7 @@ export function UserFormModal({
         email: '',
         phone: '',
         role: 'customer',
+        status: 'ACTIVE',
         ...defaultValues,
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -99,8 +112,14 @@ export function UserFormModal({
             name="phone"
             label="Phone"
             inputClassName="h-10 rounded-xl"
-            rules={{ required: 'Required' }}
           />
+          {mode === 'edit' && (
+            <SelectField
+              name="status"
+              label="Status"
+              options={USER_STATUS_OPTIONS}
+            />
+          )}
           <div className="space-y-1.5">
             <p className="text-sm font-medium">Role</p>
             <div className="flex gap-2">

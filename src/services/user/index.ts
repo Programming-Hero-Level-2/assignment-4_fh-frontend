@@ -1,6 +1,7 @@
 'use server';
 
 import type { PaginationType, User, UserRole } from '@/types';
+import type { UserStatus } from '@/types/user';
 import { getAuthHeaders } from '@/utils/header';
 import { buildUrlWithQuery } from '@/utils/url';
 import { getAccessToken } from '../auth';
@@ -117,10 +118,9 @@ export type UpdateUserPayload = Partial<{
   name: string;
   email: string;
   role: UserRole;
-  phone: string;
+  phone: string | null;
+  status: UserStatus;
 }>;
-
-export type UserStatus = 'ACTIVE' | 'INACTIVE';
 
 const userAction = async (
   path: string,

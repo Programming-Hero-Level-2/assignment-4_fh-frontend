@@ -359,3 +359,19 @@ Entry format:
 
 - `createUser` `password: payload.password ?? randomUUID()` → `password: payload.password ?? '12345'`; dropped `import { randomUUID } from 'crypto'`. Backend-required `password`, not collected in UI (no UI change); static `12345` is shareable. `payload.password?` still overrides. 
 - **Verification:** `npx.cmd tsc --noEmit` → **36**; `npx.cmd eslint` clean.
+
+---
+
+## 2026-11-28 — Admin Users: phone optional
+
+- `UserForm.phone` `string`→`phone?: string`; **removed `rules={{ required: 'Required' }}` from the Phone `TextInputField`.** `UpdateUserPayload.phone`→`string | null`. `createUser.phone?`/`@/types` `User.phone?` already optional. `phone: ''` default unchanged. No layout change. 
+- **Verification:** `npx.cmd tsc --noEmit` → **36**; `npx.cmd eslint` clean.
+
+---
+
+## 2026-11-28 — Admin Users: edit-modal status + `updateUser` accepts `status`
+
+- **`updateUser`:** `UpdateUserPayload` add `status?: UserStatus`. `UserStatus` `'ACTIVE'|'INACTIVE'|'SUSPENDED'` re-exported `@/types/user` (replaces local `'ACTIVE'|'INACTIVE'`; `setUserStatus` uses it). Body `{...rest, role}` sends `status`. `handleEdit` passes `status`. 
+- **Edit modal `UserFormModal` `mode==='edit'`:** add `SelectField name="status"` "Status" `ACTIVE|INACTIVE|SUSPENDED`, `UserForm.status?`, default `'ACTIVE'`, seeded `statuses[id]===false?'INACTIVE':'ACTIVE'`. `SelectField` shared (context `FormWrapper`). Not shown on create; `createUser` still `status:'ACTIVE'`. `setUserStatus` table toggle retained. 
+- **Touched:** `src/services/user/index.ts`, `src/app/admin/users/_components/UserFormModal.tsx`, `src/app/admin/users/_components/AdminUsers.tsx`. 
+- **Verification:** `npx.cmd tsc --noEmit` → **36**; `npx.cmd eslint` clean. Backend `PATCH /users/:id` `status` acceptance not live-tested.

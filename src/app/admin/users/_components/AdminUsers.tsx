@@ -8,6 +8,7 @@ import {
   getUsers,
   setUserStatus,
   updateUser,
+  type UpdateUserPayload,
 } from '@/services/user';
 import { User } from '@/types';
 import { Plus } from 'lucide-react';
@@ -98,6 +99,7 @@ export function AdminUsers() {
       email: data.email,
       phone: data.phone,
       role: data.role as User['role'],
+      status: data.status as UpdateUserPayload['status'],
     });
     if (!result.success) {
       toast.error(result.message ?? `Failed to update "${data.name}"`);
@@ -189,6 +191,8 @@ export function AdminUsers() {
             email: editTarget.email,
             phone: editTarget.phone,
             role: editTarget.role,
+            status:
+              statuses[editTarget.id] === false ? 'INACTIVE' : 'ACTIVE',
           }}
           mode="edit"
         />
