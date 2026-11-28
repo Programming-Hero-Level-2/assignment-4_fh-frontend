@@ -316,12 +316,31 @@ const normalizeAdminOrder = (raw: ApiOrder): Order => ({
   id: raw.id ?? raw.orderId ?? '',
   orderNumber: raw.orderNumber,
   userId: raw.userId ?? raw.user?.id ?? '',
+  customerName: raw.customerName ?? raw.user?.name ?? '',
   restaurantId: raw.restaurantId ?? raw.providerId ?? raw.provider?.id ?? '',
   restaurantName: raw.restaurantName ?? raw.provider?.name ?? '',
   items: Array.isArray(raw.items) ? raw.items.map(normalizeOrderItem) : [],
   status: normalizeOrderStatus(raw.status),
   total: Number(raw.total ?? raw.totalAmount ?? 0),
-  deliveryFee: Number(raw.deliveryFee ?? 0),
+  deliveryFee: Number(
+    raw.deliveryFee ??
+      Math.max(
+        0,
+        Number(raw.total ?? raw.totalAmount ?? 0) -
+          (Array.isArray(raw.items) ? raw.items : []).reduce(
+            (sum, item) =>
+              sum +
+              Number(
+                item.menuItem?.price ??
+                  item.meal?.price ??
+                  item.price ??
+                  0,
+              ) *
+                Number(item.quantity ?? 0),
+            0,
+          ),
+      ),
+  ),
   createdAt: raw.createdAt ?? '',
   updatedAt: raw.updatedAt ?? '',
   address: raw.address ?? raw.deliveryAddress ?? '',

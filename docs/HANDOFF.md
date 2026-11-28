@@ -438,3 +438,22 @@ Entry format:
 - **`/admin/orders` table:** `Order ID`→**`order.orderNumber ?? order.id`** (user `orderNumber` `ORD-…`; `orderId` not preferred; `No.` `orderNo(id)` kept); **`Items` `{order.items.length}`→`order.items.map(i=>i.menuItem.name).filter(Boolean).join(', ')`**; **`Customer` column `<th>`+`<td>` removed.** `OrderDetailModal` `userId` untouched. **`paymentMethod`** real `COD`→`'cod'`. 
 - **Touched:** `src/services/order/index.ts`, `src/app/admin/orders/page.tsx`, `src/types/index.ts`. **No restyle; admin view-only; no mutation.** 
 - **Verification:** `npx.cmd tsc --noEmit` → **36**; `npx.cmd eslint` clean. Sample `orderNumber`... `items` `[[Object]]`. `items` inner `menuItem` names via `normalizeOrderItem`."
+
+---
+
+## 2026-11-28 — Admin order details: order id + customer name; totals check
+
+- `OrderDetailModal` title `Order {order.id}`→**`order.orderNumber ?? order.id`**; `Customer ID`+`order.userId`→**`Customer name`+`order.customerName ?? order.userId`**. `@/types` `Order.orderNumber?`,`customerName?`; `normalizeAdminOrder` `customerName=raw.customerName ?? raw.user?.name ?? ''`. **Table `Customer` column stays removed; modal keeps customer.** 
+- **Button+total check:** `OrderDetailModal` has **no `DialogFooter`/total `Button`** (only `Badge`, Dialog close, `View` outside). Totals `Subtotal=order.total-order.deliveryFee`, `Delivery fee`, `Total=order.total`, `menuItem.price*quantity`. `order.total:number`,`order.deliveryFee:number`,`menuItem.price:number`; `getAdminOrders` `total=Number(totalAmount)`,`deliveryFee=Number(??0)`,`menuItem.price=Number(??0)`. **No button-total bug found; `orderNo`.** 
+- **Touched:** `src/app/admin/orders/page.tsx`, `src/services/order/index.ts`, `src/types/index.ts`. **No restyle; view-only.** 
+- **Verification:** `tsc` 36; `eslint` clean.
+
+---
+
+## 2026-11-28 — Admin order details: delivery fee not 0
+
+- **Root cause:** real `GET /admin/all` order has **no `deliveryFee`** (nor `provider.deliveryFee`); `order.totalAmount`, items separate. `getAdminOrders` hardcoded `deliveryFee=0` → modal `$0.00`, `Subtotal=total-0=total`. 
+- **Probed:** `order.deliveryFee=undefined`; `provider.deliveryFee=undefined`; `totalAmount=51`; `items[0].price="3"` (string); **`items[0].meal`, not `menuItem`**; `meal.price` absent. 
+- **Fix:** `deliveryFee = Number(raw.deliveryFee ?? max(0, total - subtotal))`, `subtotal=Σ(item.menuItem?.price ?? item.meal?.price ?? item.price ?? 0)*(quantity ?? 0)`. e.g. total 51 − item 3 = **48**. If backend `deliveryFee` present, it wins. `@/types` `Order.deliveryFee:number`; `menuItem.price=Number(menuItem.price ?? meal.price ?? item.price ?? 0)`. 
+- **Touched:** `src/services/order/index.ts`. `OrderDetailModal` `Subtotal=order.total-order.deliveryFee`, `Delivery fee`, `Total`. **No UI change.** 
+- **Verification:** `tsc` 36; `eslint` clean. Runtime rows not browser-verified. **Caveat:** `total - Σitem.price` inference; can't fully confirm `deliveryFee` semantics (backend omits it).

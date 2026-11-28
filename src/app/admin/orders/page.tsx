@@ -69,7 +69,9 @@ function OrderDetailModal({
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center justify-between pr-6">
-            <span className="font-mono text-sm">Order {order.id}</span>
+            <span className="font-mono text-sm">
+              Order {order.orderNumber ?? order.id}
+            </span>
             <Badge
               className={cn(
                 'text-[10px] border-0 font-semibold capitalize',
@@ -86,8 +88,12 @@ function OrderDetailModal({
             <div className="flex items-start gap-2">
               <User className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
               <div>
-                <p className="text-[11px] text-muted-foreground">Customer ID</p>
-                <p className="font-medium text-xs">{order.userId}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Customer name
+                </p>
+                <p className="font-medium text-xs">
+                  {order.customerName ?? order.userId}
+                </p>
               </div>
             </div>
             <div className="flex items-start gap-2">
