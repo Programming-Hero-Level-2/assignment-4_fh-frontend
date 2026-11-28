@@ -37,12 +37,13 @@ const navItems = [
   { href: '/provider/profile', label: 'Profile', icon: User },
 ];
 
-export const ProviderSidebarContent = () => {
+export const ProviderSidebarContent = ({ provider }: { provider?: { name?: string } }) => {
   const pathname = usePathname();
   const { setOpenMobile, isMobile } = useSidebar();
   const closeOnMobile = () => {
     if (isMobile) setOpenMobile(false);
   };
+  const displayName = provider?.name?.substring(0, 2) || 'CB';
   return (
     <>
       <SidebarHeader className="border-b px-4 py-3">
@@ -116,12 +117,12 @@ export const ProviderSidebarContent = () => {
       <SidebarFooter className="border-t p-3 space-y-2">
         <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white text-xs font-bold shrink-0">
-            CB
+            {displayName}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold truncate">The Burger Co.</p>
+            <p className="text-xs font-semibold truncate">{provider?.name || 'The Burger Co.'}</p>
             <p className="text-[11px] text-muted-foreground truncate">
-              carol@example.com
+              {provider?.email || 'carol@example.com'}
             </p>
           </div>
         </div>

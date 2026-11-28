@@ -1,7 +1,7 @@
 'use client';
 import { AuthPromptLink } from '@/components/modules/auth/AuthPromptLink';
 import { FormWrapper } from '@/components/shared/form';
-import { loginUser } from '@/services/auth';
+import { getCurrentUser, loginUser } from '@/services/auth';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -54,7 +54,10 @@ export const LoginForm = () => {
       if (response.success) {
         form.reset();
         toast.success('Login successful');
-        router.push('/', { scroll: false });
+        const user = await getCurrentUser();
+        const isAdmin = (user?.role ?? '').toLowerCase() === 'admin';
+        // Admins go straight to the admin dashboard; no profile creation.
+        router.push(isAdmin ? '/admin' : '/', { scroll: false });
       }
     } catch (error) {
       console.log(error);

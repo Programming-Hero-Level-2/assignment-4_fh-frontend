@@ -9,30 +9,33 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from '@/components/ui/sidebar';
+import { getCurrentUser } from '@/services/auth';
 import { getProvider } from '@/services/provider';
 import { Bell } from 'lucide-react';
 
-export const ProviderLayout = async ({
-  children,
-}: {
+export const ProviderLayout = async ({children}: {
   children: React.ReactNode;
 }) => {
   const provider = await getProvider();
+  const user = await getCurrentUser();
+  const isAdmin = (user?.role ?? '').toLowerCase() === 'admin';
 
   console.log('Provider data in layout:', provider);
 
-  if (!provider) {
+  // Admins are not providers; don't force provider profile creation on them.
+  if (!provider && !isAdmin) {
     return <ProviderProfileGet />;
   }
 
   return (
     <SidebarProvider>
       <Sidebar variant="inset" collapsible="offcanvas">
-        <ProviderSidebarContent />
+        <ProviderSidebarContent provider={provider ?? undefined} />
       </Sidebar>
 
       <SidebarInset className="flex flex-col overflow-hidden">
         {/* Topbar */}
+
         <header className="flex h-14 items-center gap-3 border-b bg-card px-4 shrink-0">
           {/* Floating-style trigger */}
           <SidebarTrigger className="-ml-1 h-8 w-8 rounded-lg border shadow-sm bg-background hover:bg-muted transition-colors" />
@@ -44,8 +47,8 @@ export const ProviderLayout = async ({
               <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" />
             </Button>
             <ThemeToggle />
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white text-xs font-bold">
-              CB
+            <div className="flex h-8 w-8 items-center justify-center rounded-full">
+              {provider?.name?.substring(0, 2) || 'CB'}
             </div>
           </div>
         </header>
@@ -57,4 +60,4 @@ export const ProviderLayout = async ({
   );
 };
 
-export default ProviderLayout;
+export default ProviderLayout;
