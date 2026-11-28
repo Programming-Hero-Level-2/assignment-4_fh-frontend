@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { mockOrders } from '@/data/mock-data';
+import { useEffect, useState, useMemo } from 'react';
+import { getAdminOrders } from '@/services/order';
 import { OrderStatus } from '@/types';
 import type { Order } from '@/types';
 import { Input } from '@/components/ui/input';
@@ -207,13 +207,37 @@ function OrderDetailModal({
 }
 
 export default function AdminOrdersPage() {
+  const [orders, setOrders] = useState<Order[]>([]);
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<OrderStatus | 'all'>('all');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadOrders = async () => {
+      try {
+        const { orders: apiOrders } = await getAdminOrders({
+          page: 1,
+          pageSize: 100,
+        });
+        if (cancelled) return;
+        setOrders(apiOrders);
+      } catch {
+        // Keep current state if the request fails.
+      }
+    };
+
+    loadOrders();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const filtered = useMemo(
     () =>
-      mockOrders.filter((o) => {
+      orders.filter((o) => {
         const q = search.toLowerCase();
         const matchSearch =
           o.id.toLowerCase().includes(q) ||
@@ -222,13 +246,13 @@ export default function AdminOrdersPage() {
         const matchTab = tab === 'all' || o.status === tab;
         return matchSearch && matchTab;
       }),
-    [search, tab],
+    [search, tab, orders],
   );
 
   const countFor = (key: OrderStatus | 'all') =>
     key === 'all'
-      ? mockOrders.length
-      : mockOrders.filter((o) => o.status === key).length;
+      ? orders.length
+      : orders.filter((o) => o.status === key).length;
 
   return (
     <div className="space-y-6">
@@ -278,7 +302,6 @@ export default function AdminOrdersPage() {
                 <th className="text-left px-5 py-3 font-medium">No.</th>
                 <th className="text-left px-5 py-3 font-medium">Order ID</th>
                 <th className="text-left px-5 py-3 font-medium">Restaurant</th>
-                <th className="text-left px-5 py-3 font-medium">Customer</th>
                 <th className="text-left px-5 py-3 font-medium">Date</th>
                 <th className="text-left px-5 py-3 font-medium">Items</th>
                 <th className="text-left px-5 py-3 font-medium">Total</th>
@@ -298,13 +321,10 @@ export default function AdminOrdersPage() {
                     </span>
                   </td>
                   <td className="px-5 py-3.5 font-mono text-xs text-muted-foreground">
-                    {order.id}
+                    {order.orderNumber ?? order.id}
                   </td>
                   <td className="px-5 py-3.5 font-medium">
                     {order.restaurantName}
-                  </td>
-                  <td className="px-5 py-3.5 text-muted-foreground text-xs">
-                    {order.userId}
                   </td>
                   <td className="px-5 py-3.5 text-muted-foreground text-xs">
                     {new Date(order.createdAt).toLocaleDateString('en-US', {
@@ -314,8 +334,11 @@ export default function AdminOrdersPage() {
                       minute: '2-digit',
                     })}
                   </td>
-                  <td className="px-5 py-3.5 text-muted-foreground">
-                    {order.items.length}
+                  <td className="px-5 py-3.5 text-muted-foreground text-xs">
+                    {order.items
+                      .map((item) => item.menuItem.name)
+                      .filter(Boolean)
+                      .join(', ')}
                   </td>
                   <td className="px-5 py-3.5 font-semibold">
                     ${order.total.toFixed(2)}

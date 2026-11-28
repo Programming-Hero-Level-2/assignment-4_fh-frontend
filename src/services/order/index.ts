@@ -3,6 +3,13 @@
 import { getAuthHeaders } from '@/utils/header';
 import { buildUrlWithQuery } from '@/utils/url';
 import type {
+  CartItem,
+  MenuItem,
+  Order,
+  OrderStatus,
+  PaginationType,
+} from '@/types';
+import type {
   CheckoutPayload,
   OrderDetails,
   OrderDetailsResponse,
@@ -230,5 +237,179 @@ export const updateProviderOrderStatus = async (
   } catch (err) {
     console.error('updateProviderOrderStatus error:', err);
     throw err;
+  }
+};
+
+// ─── Admin orders (view-only) ────────────────────────────────────────────────
+// `GET /orders` as admin returns every order; no admin mutation is used.
+
+type ApiOrderItem = {
+  quantity?: number;
+  menuItem?: Partial<MenuItem>;
+  meal?: { name?: string; price?: number };
+  name?: string;
+  price?: number;
+};
+
+type ApiOrder = {
+  id?: string;
+  orderId?: string;
+  orderNumber?: string;
+  userId?: string;
+  providerId?: string;
+  restaurantId?: string;
+  restaurantName?: string;
+  provider?: { id?: string; name?: string };
+  customerName?: string;
+  user?: { id?: string; name?: string; email?: string };
+  items?: ApiOrderItem[];
+  status?: string;
+  total?: number;
+  totalAmount?: number | string;
+  deliveryFee?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  deliveryAddress?: string;
+  address?: string;
+  paymentMethod?: string;
+  estimatedDelivery?: string | null;
+  note?: string | null;
+  specialInstructions?: string | null;
+};
+
+const ORDER_STATUSES: OrderStatus[] = [
+  'placed',
+  'preparing',
+  'ready',
+  'delivered',
+  'cancelled',
+];
+
+const normalizeOrderStatus = (status?: string): OrderStatus => {
+  const value = (status ?? '').toLowerCase().replace(/_/g, ' ').trim();
+  return (ORDER_STATUSES as string[]).includes(value)
+    ? (value as OrderStatus)
+    : 'placed';
+};
+
+const normalizeOrderItem = (item: ApiOrderItem): CartItem => {
+  const menuItem = item.menuItem ?? {};
+  return {
+    menuItem: {
+      id: menuItem.id ?? '',
+      name: menuItem.name ?? item.meal?.name ?? item.name ?? '',
+      description: menuItem.description ?? '',
+      price: Number(menuItem.price ?? item.meal?.price ?? item.price ?? 0),
+      image: menuItem.image ?? '',
+      restaurantId: menuItem.restaurantId ?? '',
+      category: menuItem.category ?? '',
+      isVeg: menuItem.isVeg ?? false,
+      isPopular: menuItem.isPopular ?? false,
+      isBestSeller: menuItem.isBestSeller ?? false,
+      preparationTime: menuItem.preparationTime ?? '',
+    },
+    quantity: Number(item.quantity ?? 0),
+  };
+};
+
+const normalizeAdminOrder = (raw: ApiOrder): Order => ({
+  id: raw.id ?? raw.orderId ?? '',
+  orderNumber: raw.orderNumber,
+  userId: raw.userId ?? raw.user?.id ?? '',
+  restaurantId: raw.restaurantId ?? raw.providerId ?? raw.provider?.id ?? '',
+  restaurantName: raw.restaurantName ?? raw.provider?.name ?? '',
+  items: Array.isArray(raw.items) ? raw.items.map(normalizeOrderItem) : [],
+  status: normalizeOrderStatus(raw.status),
+  total: Number(raw.total ?? raw.totalAmount ?? 0),
+  deliveryFee: Number(raw.deliveryFee ?? 0),
+  createdAt: raw.createdAt ?? '',
+  updatedAt: raw.updatedAt ?? '',
+  address: raw.address ?? raw.deliveryAddress ?? '',
+  paymentMethod: 'cod',
+  estimatedDelivery: raw.estimatedDelivery ?? undefined,
+  specialInstructions: raw.specialInstructions ?? raw.note ?? undefined,
+});
+
+export type GetAdminOrdersParams = {
+  page?: number;
+  pageSize?: number;
+  status?: OrderStatus;
+};
+
+export type AdminOrdersPage = {
+  orders: Order[];
+  pagination: PaginationType;
+};
+
+const emptyOrdersPagination = (page: number): PaginationType => ({
+  totalItems: 0,
+  totalPages: 1,
+  currentPage: page,
+  next: null,
+  prev: null,
+});
+
+export const getAdminOrders = async (
+  params: GetAdminOrdersParams = {},
+): Promise<AdminOrdersPage> => {
+  const page = params.page ?? 1;
+
+  const url = buildUrlWithQuery(`${API_BASE_URL}/admin/all`, {
+    page,
+    pageSize: Math.min(params.pageSize ?? DEFAULT_ORDER_PAGE_SIZE, 100),
+    status: params.status ? params.status.toUpperCase() : undefined,
+  });
+
+  try {
+    const response = await fetch(url, {
+      cache: 'no-store',
+      credentials: 'include',
+      headers: getAuthHeaders(await getAccessToken()),
+    });
+
+    const payload = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      return { orders: [], pagination: emptyOrdersPagination(page) };
+    }
+
+    const data = payload?.data ?? {};
+    const rawOrders = Array.isArray(data.orders)
+      ? data.orders
+      : Array.isArray(data)
+        ? data
+        : [];
+
+    return {
+      orders: rawOrders.map((order: ApiOrder) => normalizeAdminOrder(order)),
+      pagination: data.pagination ?? emptyOrdersPagination(page),
+    };
+  } catch {
+    return { orders: [], pagination: emptyOrdersPagination(page) };
+  }
+};
+
+// Single order (view-only): `GET /orders/:id`.
+export const getAdminOrder = async (id: string): Promise<Order | null> => {
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/orders/${encodeURIComponent(id)}`,
+      {
+        cache: 'no-store',
+        credentials: 'include',
+        headers: getAuthHeaders(await getAccessToken()),
+      },
+    );
+
+    const payload = await response.json().catch(() => null);
+
+    if (!response.ok) return null;
+
+    const data = payload?.data ?? payload;
+    return data && typeof data === 'object'
+      ? normalizeAdminOrder(data as ApiOrder)
+      : null;
+  } catch {
+    return null;
   }
 };

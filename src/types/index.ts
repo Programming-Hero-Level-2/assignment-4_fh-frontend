@@ -79,6 +79,7 @@ export interface Cart {
 
 export interface Order {
   id: string;
+  orderNumber?: string;
   userId: string;
   restaurantId: string;
   restaurantName: string;

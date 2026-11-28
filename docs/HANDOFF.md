@@ -415,3 +415,26 @@ Entry format:
 - `isLoading` `useState(true)`, `loadUsers` `setIsLoading(true)` + `finally setIsLoading(false)`. Render `{isLoading ? <UsersTableSkeleton/> : <UsersTable/>}`. Pagination `disabled={isPageChanging}` kept. 
 - **`UsersTableSkeleton.tsx`** new: provider `OrderTableSkeleton` pattern + shared `Skeleton`, but **admin users' own `<table>` markup + headers** (User/Phone/Role/Orders/Joined/Status/Actions) — provider `OrderTableSkeleton` uses `ui/table` + order headers + `aria-label="Loading orders"`, **not reused** (no UI change). `role="status"` `aria-label="Loading users"`, `rows=8`. 
 - **Touched:** `AdminUsers.tsx`, new `UsersTableSkeleton.tsx`. **Verification:** `tsc` 36; `eslint` clean.
+
+---
+
+## 2026-11-28 — Admin Orders: read-only API `getAdminOrders` (no UI change; admin view-only)
+
+- **Check: admin orders service?** No `getAdminOrders`. `src/services/order` (`'use server'`) had `getMyOrders`,`getOrderDetails`,`checkoutOrder`,`getProviderOrders`,`updateProviderOrderStatus`. Backend `GET /orders` **as admin returns all orders** `{orders[],pagination,links}` `pageSize≤100` (probed); **`getMyOrders` is caller-scoped.** `/admin/orders` was `'use client'` + `mockOrders`. 
+- **Implement `getAdminOrders`** in `src/services/order`: `GET /orders`, `getAuthHeaders(await getAccessToken())`, `credentials`, `cache:'no-store'`, `buildUrlWithQuery`, `page`, `pageSize=min(...,100)`, `status→UPPERCASE`, `{success,code,message,data}` envelope, `data.orders ?? data`, `pagination`, `PaginationType`, safe empty `emptyOrdersPagination`, swallow→empty. Returns `{orders,pagination}` `Order[]`. 
+- **Map real `/orders`→`@/types` `Order`:** `id`, `userId`, `restaurantId=providerId`, `restaurantName=provider.name`, `address=deliveryAddress`, `total=Number(totalAmount)`, `status` `ORDER_STATUSES` lowercase `placed|preparing|ready|delivered|cancelled` (`toLowerCase`,`_→' '`; **real UPPERCASE→lowercase**), `items[]`→`CartItem` (`menuItem`,`meal.name`,`price`,`quantity`,`isBestSeller`,`preparationTime`,…`MenuItem`), `paymentMethod:'cod'`, `deliveryFee=0`, `createdAt/updatedAt`, `estimatedDelivery`, `specialInstructions=note`. `orderNumber` not mapped (admin uses `order.id` + `orderNo`). **`@/types` `Order` `paymentMethod:'cod'`, `MenuItem` `preparationTime:string`,`isBestSeller`.** 
+- **Connect `/admin/orders`:** drop `mockOrders`; `useEffect` `getAdminOrders({page:1,pageSize:100})`, `cancelled`, `orders`, `setOrders`; `filtered`/`counts` read `orders`. **Kept local `search`/`tab` + `OrderDetailModal`.** 
+- **Admin VIEW-ONLY:** `OrderDetailModal` read-only; **no `updateProviderOrderStatus`, no mutations** wired; `updateProviderOrderStatus` untouched. 
+- **Touched:** `src/services/order/index.ts`, `src/app/admin/orders/page.tsx`. **No UI change.** 
+- **Verification:** `npx.cmd tsc --noEmit` → **36**; `npx.cmd eslint` clean; `/admin/orders` admin → **200**. Runtime rows not browser-verified. 
+- **Open:** server-side pagination/status not wired for admin orders (local filter on `pageSize=100`; `GET /orders` `status` supported, `name` unknown); no loading skeleton; `@/types` `Order` vs `@/types/order` `OrderSummary`; `paymentMethod` forced `'cod'`.
+
+---
+
+## 2026-11-28 — Admin Orders: `/admin/all` list + `/orders/:id`; table order id + item names; drop Customer column
+
+- **Routes (probed read-only as admin):** `GET /admin/all`→**200** `{orders,pagination,links}`; **`/admin/all/:id`,`/admin/orders/:id`,`/admin/:id`,`/orders/all/:id`,`/orders/admin/:id`,`/orders/:id/admin`→404; `GET /orders/:id`→403 (admin not owner).** 
+- `getAdminOrders` `GET /orders`→**`GET /admin/all`**. Added `getAdminOrder(id)`→`GET /orders/:id`, `encodeURIComponent`, `payload.data ?? payload`, `normalizeAdminOrder`, `null` on failure. `@/types` `Order.orderNumber?`; `normalizeAdminOrder` `orderNumber`. **`/orders/:id` admin 403 → `getAdminOrder` returns null; single `/:id`.** Admin `OrderDetailModal` still uses `/admin/all` list object. 
+- **`/admin/orders` table:** `Order ID`→**`order.orderNumber ?? order.id`** (user `orderNumber` `ORD-…`; `orderId` not preferred; `No.` `orderNo(id)` kept); **`Items` `{order.items.length}`→`order.items.map(i=>i.menuItem.name).filter(Boolean).join(', ')`**; **`Customer` column `<th>`+`<td>` removed.** `OrderDetailModal` `userId` untouched. **`paymentMethod`** real `COD`→`'cod'`. 
+- **Touched:** `src/services/order/index.ts`, `src/app/admin/orders/page.tsx`, `src/types/index.ts`. **No restyle; admin view-only; no mutation.** 
+- **Verification:** `npx.cmd tsc --noEmit` → **36**; `npx.cmd eslint` clean. Sample `orderNumber`... `items` `[[Object]]`. `items` inner `menuItem` names via `normalizeOrderItem`."
