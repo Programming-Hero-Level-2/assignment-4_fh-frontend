@@ -2,10 +2,16 @@
 
 import { Button } from '@/components/ui/button';
 import { DeleteModal } from '@/components/shared/DeleteModal';
-import { getUsers } from '@/services/user';
+import {
+  createUser,
+  deleteUser,
+  getUsers,
+  setUserStatus,
+  updateUser,
+} from '@/services/user';
 import { User } from '@/types';
 import { Plus } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { UserFilters } from './UserFilters';
 import { UserForm, UserFormModal } from './UserFormModal';
@@ -22,28 +28,29 @@ export function AdminUsers() {
   const [editTarget, setEditTarget] = useState<User | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
 
+  const loadUsers = useCallback(async () => {
+    try {
+      const { users: apiUsers } = await getUsers({ page: 1, pageSize: 100 });
+      setUsers(apiUsers);
+      setStatuses(Object.fromEntries(apiUsers.map((u) => [u.id, u.isActive])));
+    } catch {
+      // Keep current state if the request fails.
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
-    const loadUsers = async () => {
-      try {
-        const { users: apiUsers } = await getUsers({ page: 1, pageSize: 200 });
-        if (cancelled) return;
-        setUsers(apiUsers);
-        setStatuses(
-          Object.fromEntries(apiUsers.map((u) => [u.id, u.isActive])),
-        );
-      } catch {
-        // Keep current state if the request fails.
-      }
+    const run = async () => {
+      if (!cancelled) await loadUsers();
     };
 
-    loadUsers();
+    run();
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadUsers]);
 
   const filtered = useMemo(
     () =>
@@ -68,52 +75,62 @@ export function AdminUsers() {
   );
 
   async function handleCreate(data: UserForm) {
-    await new Promise((r) => setTimeout(r, 700));
-    const newUser: User = {
-      id: 'u' + Date.now(),
+    const result = await createUser({
       name: data.name,
       email: data.email,
       phone: data.phone,
       role: data.role as User['role'],
-      isActive: true,
-      createdAt: new Date().toISOString(),
-      orderCount: 0,
-    };
-    setUsers((prev) => [newUser, ...prev]);
-    setStatuses((s) => ({ ...s, [newUser.id]: true }));
+    });
+    if (!result.success) {
+      toast.error(result.message ?? `Failed to add "${data.name}"`);
+      return;
+    }
     toast.success(`"${data.name}" added`);
     setCreateOpen(false);
+    await loadUsers();
   }
 
   async function handleEdit(data: UserForm) {
-    await new Promise((r) => setTimeout(r, 700));
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === editTarget?.id
-          ? {
-              ...u,
-              name: data.name,
-              email: data.email,
-              phone: data.phone,
-              role: data.role as User['role'],
-            }
-          : u,
-      ),
-    );
+    const id = editTarget?.id;
+    if (!id) return;
+    const result = await updateUser(id, {
+      name: data.name,
+      email: data.email,
+      phone: data.phone,
+      role: data.role as User['role'],
+    });
+    if (!result.success) {
+      toast.error(result.message ?? `Failed to update "${data.name}"`);
+      return;
+    }
     toast.success(`"${data.name}" updated`);
     setEditTarget(null);
+    await loadUsers();
   }
 
-  function handleDelete() {
-    setUsers((prev) => prev.filter((u) => u.id !== deleteTarget?.id));
-    toast.success(`"${deleteTarget?.name}" deleted`);
+  async function handleDelete() {
+    const target = deleteTarget;
+    if (!target) return;
+    const result = await deleteUser(target.id);
+    if (!result.success) {
+      toast.error(result.message ?? `Failed to delete "${target.name}"`);
+      return;
+    }
+    toast.success(`"${target.name}" deleted`);
     setDeleteTarget(null);
+    await loadUsers();
   }
 
-  function toggleStatus(user: User) {
+  async function toggleStatus(user: User) {
     const active = statuses[user.id];
-    setStatuses((s) => ({ ...s, [user.id]: !s[user.id] }));
+    const result = await setUserStatus(user.id, active ? 'INACTIVE' : 'ACTIVE');
+    if (!result.success) {
+      toast.error(result.message ?? `Failed to update "${user.name}"`);
+      return;
+    }
+    setStatuses((s) => ({ ...s, [user.id]: !active }));
     toast.success(`${user.name} set to ${!active ? 'Active' : 'Inactive'}`);
+    await loadUsers();
   }
 
   return (

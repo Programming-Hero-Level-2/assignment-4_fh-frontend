@@ -310,3 +310,52 @@ Entry format:
 - **Decision:** `page` = shell. `AdminUsers` keeps everything verbatim: `users`,`statuses`,`search`,`roleFilter`,`createOpen`,`editTarget`,`deleteTarget`, `useEffect` `getUsers({page:1,pageSize:200})` + `statuses` seed, `filtered`, `counts`, `handleCreate/Edit/Delete` (**still local-only `setTimeout(700)`**; C/U/D held), `toggleStatus`. Extracted presentational: `UserRoleSummary`(chips,`ROLES`,`getRoleMeta`), `UserFilters`(search+role tabs, `Counts`), `UsersTable`(shell+`<th>`+empty, `filtered.map`→`UserRow`), `UserRow`(tr verbatim; `active`, `onToggleStatus/onEdit/onDelete`), `UserFormModal`(**moved verbatim**; `UserForm`, `roleMeta`→`getRoleMeta`, `USER_ROLES`, keeps `eslint-disable` + `[open]` reset). `role-meta.ts`: `roleMeta`,`RoleMeta`,`ROLES`,`RoleFilter`,`USER_ROLES`,`getRoleMeta(role)??customer`. `@/types` `UserType`→`User`. 
 - **Verification:** `npx.cmd tsc --noEmit` → **36 before/after, identical sorted list**; `npx.cmd eslint src/app/admin/users` → exit 0. `GET /admin/users` admin → **200**, no mock, `Add User`. **No markup/class diff.** 
 - **Open (not applied; listed in prior review):** `useState` order, drop duplicate `statuses`, `refreshNonce`, drop fake `setTimeout`, `getUsers→User[]`/drop `pagination`, `@/types` vs `@/types/user` `User`/`UserRole`, `emptyUserForm`, `orderCount ?? 0`, `ProviderFilterBar`, `hooks/use-admin-users`, `lib/`.
+
+---
+
+## 2026-11-28 — Admin Users: all user server actions created (CRUD + status); NOT wired to UI yet
+
+- **Goal:** "before connect api, create all user server action." Add full user server-action layer in `src/services/user`. No UI change; reads-first already wired; C/U/D **not** connected. 
+- **Touched:** `src/services/user/index.ts`. (Service stays `'use server'`, async-only; existing `getUsers` + `GET /users` + normalization unchanged; `pageSize` param restored.) 
+- **Decision:** add `createUser(payload:CreateUserPayload)`, `updateUser(id,payload:UpdateUserPayload)`, `deleteUser(id)`, `setUserStatus(id,status:UserStatus)`. `CreateUserPayload={name,email,role,phone?}`; `UpdateUserPayload=Partial<{name,email,role,phone}>`; `UserRole` from `@/types`; `UserStatus='ACTIVE'|'INACTIVE'`; `role`→`CUSTOMER|PROVIDER|ADMIN` upstream; **no password** (backend generates; user chose `POST /users` admin+role). Shared `userAction(path,init)`: `getAuthHeaders(await getAccessToken())`, `credentials:'include'`, `cache:'no-store'`, `Content-Type`, `encodeURIComponent(id)`, **`{success,code,message}` envelope, swallow→`{success:false}`** (thrown errors don't survive server-action boundary; `tsc` can't see `'use server'` non-async-export bug — only rendering can). `data`→`toUser` when `id`. 
+- **Endpoints:** `createUser`→`POST /users`; `updateUser`→`PATCH /users/:id`; `deleteUser`→`DELETE /users/:id`; `setUserStatus`→`PATCH /users/:id/status {status}`. **Confirmed:** `GET /users`, `POST /users`. **NOT confirmed:** `PATCH /users/:id`, `DELETE /users/:id`, `PATCH /users/:id/status`, `phone` persistence, `POST /users` return + `role`, `status` values beyond `ACTIVE`; conventional REST best-guesses — **verify before wiring**; no write probing. 
+- **Verification:** `npx.cmd tsc --noEmit` → **36 before/after identical**; `npx.cmd eslint src/services/user/index.ts` → exit 0. Not wired to `admin/users`; not called; no runtime mutation tested.
+
+---
+
+## 2026-11-28 — Admin Users: connect UI to all user server actions (no UI change)
+
+- **Goal:** "connect with UI all the user action." Wire `/admin/users` to `getUsers` + `createUser` + `updateUser` + `deleteUser` + `setUserStatus`. **No markup/class change.** 
+- **Touched:** `src/app/admin/users/_components/AdminUsers.tsx`. No service change. 
+- **Decision:** `handleCreate`→`await createUser({name,email,phone,role})`; `handleEdit`→`await updateUser(editTarget.id,{name,email,phone,role})`; `handleDelete`→`await deleteUser(deleteTarget.id)`; `toggleStatus`→`await setUserStatus(user.id, active?'INACTIVE':'ACTIVE')`. **Removed fake `await setTimeout(700)` and local `setUsers`/`setStatuses` mutations.** On `!result.success` → `toast.error(result.message ?? …)`, **stay open / don't clear**, no reload; on success → `toast.success`, close (`setCreateOpen(false)`/`setEditTarget(null)`/`setDeleteTarget(null)`), `await loadUsers()` refetch. `loadUsers` extracted `useCallback`, `GET /users` `pageSize=200`, seed `statuses`, used by `useEffect` + post-mutation reload. `role as User['role']`. `UserFormModal`/`UsersTable`/`DeleteModal` unchanged. `UserStatus` `'ACTIVE'|'INACTIVE'`. 
+- **React 19 `react-hooks/set-state-in-effect`:** `useEffect` can't call `loadUsers` directly; wrapped in async `run()` + `cancelled` guard (original pattern) — `setState` only after `await`. 
+- **Verification:** `npx.cmd tsc --noEmit` → **36 before/after identical**; `npx.cmd eslint src/app/admin/users` → exit 0. **Not verified at runtime:** C/U/D not exercised (no browser; **backend `PATCH/DELETE/POST /users` contract still unconfirmed**; no write probing; service returns `success:false` so UI degrades to `toast.error`, not crash). SSR render unaffected.
+
+---
+
+## 2026-11-28 — Admin Users: cap pageSize at backend max 100
+
+- **Issue:** backend rejects `pageSize > 100`. Probed as admin: `GET /users?page=1&pageSize=100` → **200**; `pageSize=200` → **500 `too_big maximum=100 inclusive pagination.pageSize`** ("Too big: expected number to be <=100"). Our read used `pageSize:200`, and `getUsers` swallows errors → silently empty. 
+- **Fix:** `AdminUsers.loadUsers` `pageSize: 200`→**`100`**; service `pageSize: Math.min(params.pageSize ?? 10, 100)`. No UI change. 
+- **Touched:** `src/app/admin/users/_components/AdminUsers.tsx`, `src/services/user/index.ts`. 
+- **Verification:** `npx.cmd tsc --noEmit` → **36**. Live probe `pageSize=100` 200 / `pageSize=200` 500. 
+- **Note:** single `page=1&pageSize=100` + local filtering; >100 users needs pagination (not added; page has no pager; no UI change).
+
+---
+
+## 2026-11-28 — Admin Users: match real `POST /users` Zod schema (role UPPERCASE + status + password)
+
+- **Issue (backend ZodError on create):** `password` invalid_type expected string received undefined; `role` invalid_value expected `CUSTOMER|PROVIDER|ADMIN`; `status` invalid_value expected `ACTIVE|INACTIVE|SUSPENDED`. 
+- **Root cause:** we sent no `password`, lowercase `role`, no `status`. Earlier assumption "backend generates password" was wrong; `POST /users` admin requires `password`. 
+- **Fix:** `createUser` body `role: payload.role.toUpperCase()`, `status:'ACTIVE'`, `password: payload.password ?? randomUUID()` (Node `crypto`; `'use server'`; **no UI change**, no password field collected). `CreateUserPayload.password?` optional. `updateUser` `role`→`.toUpperCase()`, `status` untouched. `setUserStatus` values `ACTIVE|INACTIVE` ⊆ backend. 
+- **Confirmed contract now:** `POST /users` `{name,email,phone?,password,role:CUSTOMER|PROVIDER|ADMIN,status:ACTIVE|INACTIVE|SUSPENDED}`. `UserStatus` `@/types/user`. `PATCH/DELETE` + `PATCH .../status` routes still unconfirmed. 
+- **Touched:** `src/services/user/index.ts`. 
+- **Verification:** `npx.cmd tsc --noEmit` → **36**; `npx.cmd eslint` clean. **Not re-tested live create** (no write probing; generated-password runtime not verified). 
+- **Open:** generated temp password isn't surfaced; created user can't log in without reset (no UI); reconcile `@/types` lowercase `UserRole` vs `@/types/user` UPPERCASE `UserRole`.
+
+---
+
+## 2026-11-28 — Admin Users: static temp password `12345` instead of `randomUUID()`
+
+- `createUser` `password: payload.password ?? randomUUID()` → `password: payload.password ?? '12345'`; dropped `import { randomUUID } from 'crypto'`. Backend-required `password`, not collected in UI (no UI change); static `12345` is shareable. `payload.password?` still overrides. 
+- **Verification:** `npx.cmd tsc --noEmit` → **36**; `npx.cmd eslint` clean.

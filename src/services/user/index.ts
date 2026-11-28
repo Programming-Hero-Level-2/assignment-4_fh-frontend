@@ -60,7 +60,7 @@ export const getUsers = async (
 
   const url = buildUrlWithQuery(`${API_BASE_URL}/users`, {
     page,
-    pageSize:  10,
+    pageSize: Math.min(params.pageSize ?? 10, 100),
   });
 
   try {
@@ -91,3 +91,110 @@ export const getUsers = async (
     return { users: [], pagination: emptyPagination(page) };
   }
 };
+
+// ─── Admin user CRUD ─────────────────────────────────────────────────────────
+// NOTE: only `GET /users` + `POST /users` are confirmed. `PATCH`/`DELETE` paths
+// and status toggles are conventional REST best-guesses — verify against the
+// backend before wiring the UI. Failures return `{ success: false, … }`
+// (thrown errors don't survive the server-action boundary).
+
+export type UserMutationResult = {
+  success: boolean;
+  code?: number;
+  message?: string;
+  data?: User;
+};
+
+export type CreateUserPayload = {
+  name: string;
+  email: string;
+  role: UserRole;
+  phone?: string;
+  password?: string;
+};
+
+export type UpdateUserPayload = Partial<{
+  name: string;
+  email: string;
+  role: UserRole;
+  phone: string;
+}>;
+
+export type UserStatus = 'ACTIVE' | 'INACTIVE';
+
+const userAction = async (
+  path: string,
+  init: RequestInit,
+): Promise<UserMutationResult> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      cache: 'no-store',
+      credentials: 'include',
+      headers: getAuthHeaders(await getAccessToken()),
+    });
+
+    const payload = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      return {
+        success: false,
+        code: response.status,
+        message: payload?.message ?? 'Request failed',
+      };
+    }
+
+    const data = payload?.data;
+    return {
+      success: payload?.success ?? true,
+      code: payload?.code ?? response.status,
+      message: payload?.message,
+      data:
+        data && typeof data === 'object' && 'id' in data
+          ? toUser(data as ApiUser)
+          : undefined,
+    };
+  } catch {
+    return { success: false, message: 'Request failed' };
+  }
+};
+
+export const createUser = async (
+  payload: CreateUserPayload,
+): Promise<UserMutationResult> =>
+  userAction('/users', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: payload.name,
+      email: payload.email,
+      phone: payload.phone,
+      // Backend `POST /users` schema:
+      role: payload.role.toUpperCase(),
+      status: 'ACTIVE',
+      // Backend requires a password string; none is collected in UI.
+      password: payload.password ?? '12345',
+    }),
+  });
+
+export const updateUser = async (
+  id: string,
+  payload: UpdateUserPayload,
+): Promise<UserMutationResult> => {
+  const { role, ...rest } = payload;
+  return userAction(`/users/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ ...rest, role: role?.toUpperCase() }),
+  });
+};
+
+export const deleteUser = async (id: string): Promise<UserMutationResult> =>
+  userAction(`/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+export const setUserStatus = async (
+  id: string,
+  status: UserStatus,
+): Promise<UserMutationResult> =>
+  userAction(`/users/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
