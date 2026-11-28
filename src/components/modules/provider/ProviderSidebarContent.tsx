@@ -37,7 +37,11 @@ const navItems = [
   { href: '/provider/profile', label: 'Profile', icon: User },
 ];
 
-export const ProviderSidebarContent = ({ provider }: { provider?: { name?: string } }) => {
+export const ProviderSidebarContent = ({
+  provider,
+}: {
+  provider?: { name?: string; email?: string };
+}) => {
   const pathname = usePathname();
   const { setOpenMobile, isMobile } = useSidebar();
   const closeOnMobile = () => {

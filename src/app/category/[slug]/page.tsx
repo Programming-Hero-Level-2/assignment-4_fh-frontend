@@ -31,6 +31,17 @@ interface Filters {
 
 const PAGE_SIZE = 8;
 
+const cuisineWithPagination = {
+  cuisines: categories.map((category) => category.name),
+  pagination: {
+    totalItems: categories.length,
+    totalPages: 1,
+    currentPage: 1,
+    next: null,
+    prev: null,
+  },
+};
+
 export default function CategoryPage({
   params,
 }: {
@@ -60,10 +71,10 @@ export default function CategoryPage({
   const filtered = useMemo(
     () =>
       restaurants.filter((r) => {
-        if (!r.categories.includes(slug)) return false;
+        if (!(r.categories ?? []).includes(slug)) return false;
         if (
           filters.priceRange.length > 0 &&
-          !filters.priceRange.includes(r.priceRange)
+          !filters.priceRange.includes(r.priceRange ?? '')
         )
           return false;
         if (
@@ -152,6 +163,7 @@ export default function CategoryPage({
               <SidebarFilters
                 filters={filters}
                 onFiltersChange={handleFiltersChange}
+                cuisineWithPagination={cuisineWithPagination}
               />
             </div>
 
@@ -189,6 +201,7 @@ export default function CategoryPage({
                           handleFiltersChange(f);
                           setFilterSheetOpen(false);
                         }}
+                        cuisineWithPagination={cuisineWithPagination}
                       />
                     </div>
                   </SheetContent>
@@ -217,7 +230,13 @@ export default function CategoryPage({
                   {paginated.map((restaurant) => (
                     <RestaurantCard
                       key={restaurant.id}
-                      restaurant={restaurant}
+                      restaurant={{
+                        ...restaurant,
+                        slug: restaurant.slug ?? restaurant.id,
+                        cover: restaurant.image,
+                        cuisines: restaurant.cuisine,
+                        minimumOrder: restaurant.minOrder,
+                      }}
                     />
                   ))}
                 </div>

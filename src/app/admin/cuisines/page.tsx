@@ -203,7 +203,6 @@ function CuisineFormModal({
             rules={{ required: 'Required' }}
           />
           <TextareaField
-            control={control}
             name="description"
             label="Description"
             placeholder="What dishes does this cuisine include?"

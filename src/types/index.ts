@@ -63,6 +63,9 @@ export interface Restaurant {
   isOpen: boolean;
   address: string;
   tags: string[];
+  categories?: string[];
+  priceRange?: 'budget' | 'mid' | 'premium';
+  featured?: boolean;
 }
 
 export interface CartItem {

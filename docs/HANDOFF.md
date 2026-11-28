@@ -571,3 +571,32 @@ Entry format:
 - **Decision:** copied the admin orders/users skeleton conventions — shared `Skeleton` from `components/ui/skeleton`, route-local `_components/`, `role="status"` + `aria-label="Loading restaurants"`, `count` prop (default 6) — but shapes mirror the real card (icon square, name + badges, cuisine pills, address line, two bordered stat rows) so the swap doesn't shift layout. No new skeleton outside the list; the existing form `isSubmitting` already covers mutations.
 - **Verification:** headless Chrome CDP: skeleton present with 0 cards for the first ~5.4 s, then skeleton gone and 2 real cards, with `No restaurants found.` never flashing. `npx.cmd tsc --noEmit` → 30 (unchanged); `npx.cmd eslint src/app/admin/restaurants` → 0 errors (1 pre-existing `watch` warning).
 - **Open:** skeleton covers the initial load and post-mutation re-fetch; summary chips still show `0` until data arrives.
+
+---
+
+## 2026-11-28 — Role-based login redirects; provider setup gate removed
+
+- **Goal:** provider login should land on the provider dashboard, admin login on the admin dashboard, and the leftover test provider-setup screen should no longer appear.
+- **Touched:** `src/app/(auth)/auth/login/_components/LoginForm.tsx`, `src/app/provider/layout.tsx`.
+- **Decision:** replaced the binary `isAdmin ? '/admin' : '/'` push with a lowercase-role mapping (`admin → /admin`, `provider → /provider`, everything else → `/`). In `provider/layout.tsx`, dropped the `getCurrentUser`/`isAdmin` check, the `if (!provider && !isAdmin) return <ProviderProfileGet />` gate, its import and the `console.log`; the shell already tolerates a null provider (`provider ?? undefined`, `'CB'` fallback). `ProviderProfileGet` and its `ProviderCreateModal` are now unreferenced but were left in place rather than deleted.
+- **Verification:** headless Chrome CDP, real logins: provider → `/provider` with heading `Dashboard` and no "Create Provider Profile" text; admin → `/admin` with heading `Admin Dashboard`. `npx.cmd tsc --noEmit` → 30 (unchanged); `npx.cmd eslint` on both files → exit 0. Customer demo account (`john.carter@example.com`) does not exist in the backend (`404 User not found`), so that path could not be observed; the fallback branch is unchanged from before.
+- **Open:** admins visiting `/provider` still see the provider shell (no redirect); the dead setup components remain until explicitly deleted.
+
+---
+
+## 2026-11-28 — Fix `admin/cuisines/page.tsx:206` type error
+
+- **Issue:** `TextareaField` received `control={control}`, but it reads `useFormContext()` and accepts no `control` prop (`TextInputField` in the same form does take one — left as-is).
+- **Touched:** `src/app/admin/cuisines/page.tsx` (removed the prop). No UI/JSX structure or styling change.
+- **Verification:** `npx.cmd tsc --noEmit` → **30 → 29** errors; no error remains in `admin/cuisines`. `npx.cmd eslint src/app/admin/cuisines/page.tsx` → exit 0.
+
+---
+
+## 2026-11-28 — Full type-error and build cleanup (tsc 27 → 0, build green)
+
+- **Goal:** work through the whole app, fix every type error and build error.
+- **Touched:** `src/types/index.ts`, `src/types/cuisine/index.ts`, `src/app/category/[slug]/page.tsx`, `src/hooks/use-home-restaurant-filters.ts`, `src/components/customer/RestaurantCarousel.tsx`, `src/app/provider/meals/page.tsx`, `src/components/modules/provider/categories/components/provider-category-form-modal.tsx`, `src/components/modules/provider/meals/components/provider-meal-form-modal.tsx`, `src/components/modules/provider/ProviderSidebarContent.tsx`, `src/app/layout.tsx`.
+- **Type fixes:** added optional `categories`/`priceRange`/`featured` to the shared `Restaurant` type and guarded the two consumers that index them; passed `cuisineWithPagination` to both `SidebarFilters` instances on the category page and mapped mock `Restaurant` → `RestaurantCard` shape (`cuisine`→`cuisines`, `image`→`cover`, slug/id, `minOrder`→`minimumOrder`); typed `RestaurantCarousel` from `ComponentProps<typeof RestaurantCard>` instead of a `Pick<Restaurant,…>` that required fields `Provider` lacks; narrowed the `getProviderMeals` union with `'meals' in data` and a default pagination; removed `control` from the two remaining context-based `TextareaField`s; added `email` to the sidebar provider prop; imported `PaginationType` instead of the nonexistent `Pagination` in `types/cuisine`.
+- **Build fix:** `export const dynamic = 'force-dynamic'` in the root layout — `/orders` and `/checkout` were being statically prerendered, which threw `Dynamic server usage` from `cookies()` (caught in services) and `useSearchParams() should be wrapped in a suspense boundary` from `Header`. One root-level setting marks all routes dynamic instead of sprinkling Suspense boundaries.
+- **Verification:** `npx.cmd tsc --noEmit` → **0 errors**. `npm.cmd run build` → **exit 0**, compiled + TypeScript + 20 routes generated as dynamic. `npm.cmd run lint` still exits 1 with **3 pre-existing errors** (`OrderDetailsModal.tsx` and `ThemeToggle.tsx` setState-in-effect, vendored `ui/sidebar.tsx` `Math.random`) and 16 warnings — unrelated to the build, left untouched.
+- **Open:** the 3 lint errors remain if a clean `npm run lint` is required; `force-dynamic` opts every route out of static generation (intentional for an auth-based app).

@@ -1,4 +1,4 @@
-import { Pagination } from '..';
+import type { PaginationType } from '..';
 
 export type CuisineStatus = 'ACTIVE' | 'INACTIVE';
 export type Cuisine = {
@@ -16,5 +16,5 @@ export type CuisineListResponse = {
   code: number;
   success: boolean;
   cuisines: Cuisine[];
-  pagination: Pagination;
+  pagination: PaginationType;
 };

@@ -112,7 +112,6 @@ export function ProviderMealFormModal({
         />
 
         <TextareaField
-          control={control}
           name="description"
           label="Description"
           placeholder="Describe your meal..."

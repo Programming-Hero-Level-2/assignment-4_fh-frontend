@@ -1,5 +1,6 @@
 'use client';
 
+import type { ComponentProps } from 'react';
 import {
   Carousel,
   CarouselContent,
@@ -8,23 +9,9 @@ import {
   CarouselPrevious,
 } from '@/components/ui/carousel';
 import { RestaurantCard } from '@/components/customer/RestaurantCard';
-import { Restaurant } from '@/types/provider';
 
 interface RestaurantCarouselProps {
-  restaurants: Pick<
-    Restaurant,
-    | 'id'
-    | 'name'
-    | 'slug'
-    | 'cover'
-    | 'cuisines'
-    | 'deliveryTime'
-    | 'openingHours'
-    | 'closingHours'
-    | 'deliveryFee'
-    | 'isVeg'
-    | 'isOpen'
-  >[];
+  restaurants: ComponentProps<typeof RestaurantCard>['restaurant'][];
 }
 
 export function RestaurantCarousel({ restaurants }: RestaurantCarouselProps) {

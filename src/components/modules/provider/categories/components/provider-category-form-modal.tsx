@@ -97,7 +97,6 @@ export function ProviderCategoryFormModal({
           </div>
 
           <TextareaField
-            control={control}
             name="description"
             label="Description"
             placeholder="Short description of this category..."

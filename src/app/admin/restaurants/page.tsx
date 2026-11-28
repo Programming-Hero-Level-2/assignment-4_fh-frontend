@@ -193,7 +193,6 @@ function RestaurantFormModal({
             rules={{ required: 'Required' }}
           />
           <TextareaField
-            control={control}
             name="address"
             label="Address"
             placeholder="123 Main St, City"
@@ -201,7 +200,6 @@ function RestaurantFormModal({
             textareaClassName="rounded-xl resize-none"
           />
           <MultiSelectField
-            control={control}
             name="cuisine"
             label="Cuisines"
             placeholder="Select cuisines…"

@@ -41,7 +41,7 @@ export function useHomeRestaurantFilters(): HomeRestaurantFiltersResult {
       if (
         filters.category.length > 0 &&
         !filters.category.some((category) =>
-          restaurant.categories.includes(category),
+          (restaurant.categories ?? []).includes(category),
         )
       ) {
         return false;
@@ -49,7 +49,7 @@ export function useHomeRestaurantFilters(): HomeRestaurantFiltersResult {
 
       if (
         filters.priceRange.length > 0 &&
-        !filters.priceRange.includes(restaurant.priceRange)
+        !filters.priceRange.includes(restaurant.priceRange ?? '')
       ) {
         return false;
       }

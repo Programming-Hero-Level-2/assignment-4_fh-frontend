@@ -51,12 +51,21 @@ console.log('Fetched provider details:', provider);
       id: item.id,
       name: item.name,
     }));
+  const mealsData = 'meals' in data ? data : null;
 
 
   return (
     <ProviderMealsClientView
-      meals={data.meals}
-      pagination={data.pagination}
+      meals={mealsData?.meals ?? []}
+      pagination={
+        mealsData?.pagination ?? {
+          totalItems: 0,
+          totalPages: 1,
+          currentPage: 1,
+          next: null,
+          prev: null,
+        }
+      }
       categoryOptions={categoryOptions}
       providerId={provider?.id ?? null}
       searchText={search ?? ''}
