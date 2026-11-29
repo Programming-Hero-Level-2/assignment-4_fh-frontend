@@ -20,15 +20,17 @@ import {
   ArrowUpRight,
   ArrowDownRight,
 } from 'lucide-react';
-import {
-  revenueChartData,
-  weeklyChartData,
-  mockOrders,
-} from '@/data/mock-data';
+import { revenueChartData, weeklyChartData } from '@/data/mock-data';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import type { OrderStatus } from '@/types';
+import { useEffect, useState } from 'react';
+import { getProviderOrders } from '@/services/order';
+import {
+  normalizeProviderOrders,
+  type ProviderOrder,
+} from '@/components/provider/order/lib/order-utils';
 
 const stats = [
   {
@@ -77,6 +79,27 @@ const statusColors: Record<OrderStatus, string> = {
 };
 
 export default function ProviderDashboard() {
+  const [recentOrders, setRecentOrders] = useState<ProviderOrder[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getProviderOrders({ page: 1, pageSize: 5 })
+      .then((response) => {
+        if (cancelled) return;
+        setRecentOrders(
+          normalizeProviderOrders(response.success ? response.data : []),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setRecentOrders([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -274,16 +297,26 @@ export default function ProviderDashboard() {
               </tr>
             </thead>
             <tbody>
-              {mockOrders.map((order) => (
+              {recentOrders.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-5 py-3.5 text-center text-sm text-muted-foreground"
+                  >
+                    No orders placed yet.
+                  </td>
+                </tr>
+              )}
+              {recentOrders.map((order) => (
                 <tr
                   key={order.id}
                   className="border-b last:border-0 hover:bg-muted/20 transition-colors"
                 >
                   <td className="px-5 py-3.5 font-mono text-xs font-semibold text-foreground">
-                    {order.id}
+                    {order.orderNumber}
                   </td>
                   <td className="px-5 py-3.5 text-foreground">
-                    {order.userId}
+                    {order.customerName}
                   </td>
                   <td className="px-5 py-3.5 text-muted-foreground">
                     {order.items.length} item

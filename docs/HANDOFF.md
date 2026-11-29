@@ -751,3 +751,23 @@ Entry format:
 - **Touched:** `src/components/modules/provider/ProviderSidebarContent.tsx`, `src/app/provider/layout.tsx`, `src/app/admin/_components/AdminLayoutClient.tsx`, `src/app/admin/layout.tsx`.
 - **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched -> clean. `npm run lint` 3/16 baseline. No live backend.
 - **Open:** provider `ProviderProfileGet` fallback; `Welcome back, Grace` admin topbar unchanged; provider `displayName` `CB`; no backend.
+
+---
+
+## 2026-11-29 - Provider dashboard Recent Orders dynamic
+
+- **Goal:** dynamic provider dashboard recent orders via existing API.
+- **Touched:** `src/app/provider/page.tsx`.
+- **Decision:** keep `'use client'`; `useState<ProviderOrder[]>` + `useEffect` (cancelled, `.catch`->[]); `getProviderOrders({page:1,pageSize:5})` (`@/services/order`, `GET /provider/orders`, `OrderListResponse`); `normalizeProviderOrders(response.success ? response.data : [])`. `ProviderOrder`; orderNumber/customerName/total/status/createdAt/items. Removed `mockOrders`. Charts/stats still mock. No restyle; `pageSize:5`. No new component.
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched -> clean. `npm run lint` 3/16 baseline. No backend.
+- **Open:** no loading skeleton for recent orders; no live backend; recent-orders count not in totals.
+
+---
+
+## 2026-11-29 - Provider Recent Orders empty message
+
+- **Goal:** message when no order placed on recent orders.
+- **Touched:** `src/app/provider/page.tsx`.
+- **Decision:** `recentOrders.length===0` -> `<tr><td colSpan={6} ...>No orders placed yet.</td></tr>`; 6 = header cols. Shows initial + on error (no skeleton). No restyle.
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched -> clean. No backend.
+- **Open:** also shown during initial load / on fetch error.
