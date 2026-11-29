@@ -1,3 +1,4 @@
+'use server';
 import { Meal, MenuItem, PaginationType } from '@/types';
 import { getAuthHeaders } from '@/utils/header';
 import { getAccessToken } from '../auth';
