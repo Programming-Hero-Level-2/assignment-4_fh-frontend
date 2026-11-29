@@ -113,10 +113,10 @@ export const ProviderSidebarContent = ({
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold truncate">
-              {provider?.name || 'The Burger Co.'}
+              {provider?.name || ''}
             </p>
             <p className="text-[11px] text-muted-foreground truncate">
-              {provider?.email || 'carol@example.com'}
+              {provider?.email || ''}
             </p>
           </div>
         </div>

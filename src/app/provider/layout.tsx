@@ -41,7 +41,10 @@ export const ProviderLayout = async ({children}: {
     <SidebarProvider>
       <Sidebar variant="inset" collapsible="offcanvas">
         <ProviderSidebarContent
-          provider={provider ?? undefined}
+          provider={{
+            name: provider.name,
+            email: provider.businessEmail ?? undefined,
+          }}
           orderCount={orderCount}
         />
       </Sidebar>

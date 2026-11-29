@@ -41,7 +41,13 @@ const navItems = [
   { href: '/admin/cuisines', label: 'Cuisines', icon: Tag },
 ];
 
-function AdminSidebarContent() {
+function AdminSidebarContent({
+  adminName,
+  adminEmail,
+}: {
+  adminName: string;
+  adminEmail: string;
+}) {
   const pathname = usePathname();
   const { setOpenMobile, isMobile } = useSidebar();
   const closeOnMobile = () => {
@@ -98,12 +104,12 @@ function AdminSidebarContent() {
       <SidebarFooter className="border-t p-4">
         <div className="flex items-center gap-3 px-1">
           <div className="h-8 w-8 rounded-full bg-violet-500 text-white text-xs font-bold flex items-center justify-center shrink-0">
-            GK
+            {adminName ? adminName.substring(0, 2).toUpperCase() : ''}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold truncate">Grace Kim</p>
+            <p className="text-sm font-semibold truncate">{adminName}</p>
             <p className="text-xs text-muted-foreground truncate">
-              Super Admin
+              {adminEmail}
             </p>
           </div>
         </div>
@@ -151,11 +157,19 @@ function AdminTopbar() {
   );
 }
 
-export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
+export function AdminLayoutClient({
+  children,
+  adminName,
+  adminEmail,
+}: {
+  children: React.ReactNode;
+  adminName: string;
+  adminEmail: string;
+}) {
   return (
     <SidebarProvider>
       <Sidebar variant="inset" collapsible="offcanvas">
-        <AdminSidebarContent />
+        <AdminSidebarContent adminName={adminName} adminEmail={adminEmail} />
       </Sidebar>
 
       <SidebarInset className="flex flex-col">

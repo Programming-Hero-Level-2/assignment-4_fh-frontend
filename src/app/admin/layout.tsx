@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/services/auth';
+import { getProfile } from '@/services/profile';
 import { AdminLayoutClient } from './_components/AdminLayoutClient';
 
 export default async function AdminLayout({
@@ -15,5 +16,13 @@ export default async function AdminLayout({
     redirect('/');
   }
 
-  return <AdminLayoutClient>{children}</AdminLayoutClient>;
+  const profile = await getProfile().catch(() => null);
+  const adminName = profile?.name ?? '';
+  const adminEmail = profile?.email ?? user?.email ?? '';
+
+  return (
+    <AdminLayoutClient adminName={adminName} adminEmail={adminEmail}>
+      {children}
+    </AdminLayoutClient>
+  );
 }

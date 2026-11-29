@@ -740,3 +740,14 @@ Entry format:
 - **Decision:** `getProviderOrders({page:1,pageSize:1})`; `orderCount = orders.success ? (orders.pagination?.totalItems ?? orders.data.length) : 0`; prop `orderCount` (default 0); Orders `badge=orderCount`, `badge !== undefined`. Removed static `badge`. No restyle. Server `provider/layout` fetches + passes. 
 - **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched -> clean. `npm run lint` 3/16 baseline. No backend.
 - **Open:** `pageSize:1` only for `totalItems`; count = global `pagination.totalItems` (not status-filtered); no live backend.
+
+---
+
+## 2026-11-29 - Dashboard footer name/email dynamic
+
+- **Goal:** provider + admin bottom name/email dynamic; provider name dynamic but email static; admin both static.
+- **Provider:** `ProviderSidebarContent` prop `provider={name,email}`; removed `The Burger Co.`/`carol@example.com`; `email={provider?.email}`. `provider/layout` passes `name: provider.name`, `email: provider.businessEmail ?? undefined` (`ProviderProfile` has `businessEmail`, not `email`). 
+- **Admin:** `AdminLayoutClient` `adminName`/`adminEmail`; footer `GK`->initials `adminName.substring(0,2).toUpperCase()`, `Grace Kim`->`adminName`, `Super Admin`->`adminEmail`. `admin/layout` `getProfile()` (GET /profile, `.catch(()=>null)`) + `getCurrentUser`; `adminName=profile?.name??''`, `adminEmail=profile?.email ?? user?.email ?? ''`. `AdminSidebarContent` props.
+- **Touched:** `src/components/modules/provider/ProviderSidebarContent.tsx`, `src/app/provider/layout.tsx`, `src/app/admin/_components/AdminLayoutClient.tsx`, `src/app/admin/layout.tsx`.
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched -> clean. `npm run lint` 3/16 baseline. No live backend.
+- **Open:** provider `ProviderProfileGet` fallback; `Welcome back, Grace` admin topbar unchanged; provider `displayName` `CB`; no backend.
