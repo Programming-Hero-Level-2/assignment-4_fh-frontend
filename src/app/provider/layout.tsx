@@ -12,18 +12,24 @@ import {
 import { getCurrentUser } from '@/services/auth';
 import { getProvider } from '@/services/provider';
 import { Bell } from 'lucide-react';
+import { redirect } from 'next/navigation';
 
 export const ProviderLayout = async ({children}: {
   children: React.ReactNode;
 }) => {
-  const provider = await getProvider();
   const user = await getCurrentUser();
-  const isAdmin = (user?.role ?? '').toLowerCase() === 'admin';
+  const role = (user?.role ?? '').toLowerCase();
+
+  // RBAC: provider dashboard is restricted to `provider` users.
+  if (role !== 'provider') {
+    redirect('/');
+  }
+
+  const provider = await getProvider();
 
   console.log('Provider data in layout:', provider);
 
-  // Admins are not providers; don't force provider profile creation on them.
-  if (!provider && !isAdmin) {
+  if (!provider) {
     return <ProviderProfileGet />;
   }
 

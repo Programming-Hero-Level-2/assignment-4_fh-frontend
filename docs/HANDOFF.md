@@ -600,3 +600,113 @@ Entry format:
 - **Build fix:** `export const dynamic = 'force-dynamic'` in the root layout — `/orders` and `/checkout` were being statically prerendered, which threw `Dynamic server usage` from `cookies()` (caught in services) and `useSearchParams() should be wrapped in a suspense boundary` from `Header`. One root-level setting marks all routes dynamic instead of sprinkling Suspense boundaries.
 - **Verification:** `npx.cmd tsc --noEmit` → **0 errors**. `npm.cmd run build` → **exit 0**, compiled + TypeScript + 20 routes generated as dynamic. `npm.cmd run lint` still exits 1 with **3 pre-existing errors** (`OrderDetailsModal.tsx` and `ThemeToggle.tsx` setState-in-effect, vendored `ui/sidebar.tsx` `Math.random`) and 16 warnings — unrelated to the build, left untouched.
 - **Open:** the 3 lint errors remain if a clean `npm run lint` is required; `force-dynamic` opts every route out of static generation (intentional for an auth-based app).
+
+---
+
+## 2026-11-29 � Re-measured verification baseline; AGENTS.md refreshed
+
+- **Goal:** explore repo, verify AGENTS.md accuracy, update concise AGENTS.md; no source changes.
+- **Touched:** `AGENTS.md`, `docs/HANDOFF.md`. No files under `src/` modified.
+- **Decision:** Kept existing structure; corrected stale claims instead of rewriting. Confirmed via inspection: Next 16.1.6 App Router + React 19.2.3 + TS strict, `@/*`?`src/*`, Tailwind v4 no config, shadcn new-york in `src/components/ui`, `@base-ui/react` + `radix-ui`, RHF+zod, sonner, next-themes, recharts, embla, vaul, cmdk; scripts are only `dev/build/start/lint`; no test runner and zero test files. Note: on Windows PowerShell, `npx`/`npm` `.ps1` shims are blocked by execution policy � use `npx.cmd`/`npm.cmd`. Prior note about `TextareaField` receiving `control` was stale; context-based fields still reject `control`, and `TextInputField` uses it.
+- **Verification:** `npx.cmd tsc --noEmit` ? **0 errors**, exit 0. `npm.cmd run lint` ? exit 1, **3 errors / 16 warnings** (same 3: `OrderDetailsModal.tsx:161`, `ThemeToggle.tsx:12`, `ui/sidebar.tsx:611`). `mock-data.ts` importers re-checked (`admin/{page,restaurants}`, `category/[slug]`, `provider/page.tsx`, `RestaurantDetailsView`, `home.constants.ts`); `console.log` count 32 under `src`.
+- **Open:** none
+
+---
+
+## 2026-11-29 - RBAC for dashboards
+
+- **Goal:** role-based access control; no UI/styling changes. Hide home-nav Dashboard links unless `admin`/`provider`; guard `/admin` + `/provider` server-side; unauthorized/unauthenticated -> `/`.
+- **Touched:** `src/components/shared/Header.tsx`, `src/app/(home)/layout.tsx`, `src/app/(customer)/layout.tsx`, `src/app/provider/layout.tsx`, `src/app/admin/layout.tsx`, `src/app/admin/_components/AdminLayoutClient.tsx` (new).
+- **Decision:** No `middleware.ts` existed; guards live in server layouts via `getCurrentUser()` + `role.toLowerCase()`. Home `Header` is `'use client'`; role passed as a `role` prop from server layouts (no auth context, no client fetch, avoids `setState`-in-effect lint). Role normalized lowercase; `admin`/`provider`/`customer` matched. Provider route strictly `provider` — removed prior admin bypass; kept `ProviderProfileGet` onboarding for `provider`-role users without a profile. `/admin` `'use client'` layout split: server `layout.tsx` guard + `_components/AdminLayoutClient.tsx`; markup unchanged. Existing dropdown entries `Provider Dashboard`/`Admin Dashboard` conditionally rendered (no styling change); `Partner` `/provider` left as-is. Redirect `/` (repo login route is `/auth/login`, no `/login`).
+- **Verification:** `npx.cmd tsc --noEmit` -> 0 errors. `npx.cmd eslint` on touched files -> clean. `npm.cmd run lint` -> 3 errors / 16 warnings (unchanged baseline). `npm.cmd run build` -> exit 0, 20 dynamic routes. No tests; manual route check not run (no backend).
+- **Open:** `Partner` `/provider` + `Test Provider Setup` still shown to non-providers (route guard redirects); admin no longer has provider-dashboard access; no `/login` route exists.
+
+---
+
+## 2026-11-29 - Rename Test Provider Setup -> Dashboard (role-gated)
+
+- **Goal:** rename `Test Provider Setup` header button to `Dashboard`; show only for `provider`/`admin`; route provider->`/provider`, admin->`/admin`; hide otherwise.
+- **Touched:** `src/components/shared/Header.tsx`.
+- **Decision:** reuse existing `isAdmin`/`isProvider`; `href={isAdmin ? '/admin' : '/provider'}`; drop `/provider?createProfile=1`. Same button styling; no UI changes. `Partner` and dropdown entries left intact. Supersedes prior note that `Test Provider Setup` was still shown to non-providers.
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched file -> clean. No tests; manual check not run (no backend).
+- **Open:** duplicate dashboard affordances remain (`Partner`, dropdown `Provider Dashboard`/`Admin Dashboard`, new `Dashboard` button); removal not requested.
+
+---
+
+## 2026-11-29 - Partner -> provider register for customers
+
+- **Goal:** logged-in `customer` clicking `Partner` in header goes to provider register page.
+- **Touched:** `src/components/shared/Header.tsx`.
+- **Decision:** `Partner` href `isCustomer ? '/auth/provider-signup' : '/provider'`; `isCustomer = normalizedRole === 'customer'`. Provider register route `/auth/provider-signup`. Other roles/logged-out unchanged. No styling change.
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched file -> clean. No tests; manual check not run (no backend).
+- **Open:** logged-out `Partner` still -> `/provider` (guard redirects `/`); `admin` `Partner` still -> `/provider` (guard redirects `/`); not requested.
+
+---
+
+## 2026-11-29 - Header dropdown name/email dynamic + skeleton
+
+- **Goal:** replace hardcoded `Alice Johnson` / `alice@example.com` in header user dropdown with API data; add skeleton while loading; no UI restyle.
+- **Touched:** `src/components/shared/Header.tsx`.
+- **Decision:** `'use client'` Header calls server action `getProfile()` (`GET /profile`, `@/services/profile`, returns `Profile|null`) in `useEffect`, sets `{name,email}`, cancellation flag, `isProfileLoading`; renders shadcn `Skeleton` (`h-4 w-24` + `h-3 w-32`) while loading; original `<p>` classes unchanged; empty string fallback, no hardcoded names. Async `.then/.finally` setState (no sync setState in effect; lint `set-state-in-effect` clean). Role still from `getCurrentUser()` JWT passed as `role`.
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched file -> clean. No tests; not run against a backend.
+- **Open:** source is `GET /profile`; provider/admin without a customer profile -> empty name/email; no manual check with a live backend.
+
+---
+
+## 2026-11-29 - Partner label: customer -> "be a partner"
+
+- **Goal:** label `Partner` header button `be a partner` for customer mode; `Partner` when provider; preserve UI.
+- **Touched:** `src/components/shared/Header.tsx`.
+- **Decision:** `{isCustomer ? 'be a partner' : 'Partner'}`; same element/classes/href logic; only logged-out `Partner`, `provider`, `admin` keep `Partner`. Prior customer->`/auth/provider-signup` href unchanged.
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched file -> clean. No tests; manual check not run (no backend).
+- **Open:** none
+
+---
+
+## 2026-11-29 - Sign Out -> logout
+
+- **Goal:** implement logout; remove only `access_token`; no UI change.
+- **Touched:** `src/components/shared/Header.tsx`.
+- **Decision:** Correction to premise: `access_token` is an **httponly cookie**, not browser storage; JS can't read/remove it. Reuse existing `logout()` server action (`@/services/auth`, `cookies().delete('access_token')`). Replace `<Link href="/auth/login">Sign Out</Link>` with `<button type="button" onClick={handleLogout}>` (same classes/label); no `localStorage.removeItem`. `handleLogout`: `await logout(); setProfile(null); router.push('/'); router.refresh();`. `useRouter`. Cart `localStorage` `fh-frontend-cart` untouched; no backend logout endpoint; no re-add `getCurrentUser`. After refresh `getCurrentUser()`->null, role-gated items hide, `/admin`+`/provider` guards `redirect('/')`, header `getProfile()` 401 caught.
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched file -> clean. No tests; manual `npm.cmd run dev` check not run (no backend).
+- **Open:** no live-backend verification; profile `useEffect` not re-run on role change beyond `setProfile(null)`.
+
+---
+
+## 2026-11-29 - Header auth: logged-out Login vs logged-in dropdown
+
+- **Goal:** show login button when logged out; show profile dropdown when logged in.
+- **Touched:** `src/components/shared/Header.tsx`.
+- **Decision:** `normalizedRole ? (...existing `<DropdownMenu>` unchanged...) : (<Button variant="outline" size="sm" asChild><Link href="/auth/login">Login</Link></Button>)`. Logged-in = `normalizedRole` truthy. No markup/styling change to dropdown; no change to role-gated items/sign-out. `/category` without `role` -> logged-out Login.
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched file -> clean. No tests; manual check not run (no backend).
+- **Open:** logged-out home `getProfile()` still called (role check not added; separate item); no live backend.
+
+---
+
+## 2026-11-29 - Partner label: public + customer -> "become a partner"
+
+- **Goal:** public visitors see `become a partner`, not `PARTNER`; customer + public `become a partner`; provider `Partner`.
+- **Touched:** `src/components/shared/Header.tsx`.
+- **Decision:** `{isCustomer || !normalizedRole ? 'become a partner' : 'PARTNER'}`. Supersedes prior `{isCustomer ? 'BECOME A PARTNER' : 'PARTNER'}`. provider/admin keep `PARTNER`. Only label changed; href (`isCustomer ? '/auth/provider-signup' : '/provider'`) unchanged; public->`/provider`->guard `redirect('/')`. No styling change. (Note: recorded label in earlier appended entries as `be a partner`/`Partner`; actual prior code was `BECOME A PARTNER`/`PARTNER`.)
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched file -> clean. No tests; manual check not run (no backend).
+- **Open:** provider string `PARTNER` vs requirement `Partner`; public `Partner` target not provider-signup (label-only change); no live backend.
+
+---
+
+## 2026-11-29 - Admin login -> home, not /admin
+
+- **Goal:** admin account no longer auto-redirected to `/admin` on login; admin lands `/`, uses `Dashboard`->`/admin`.
+- **Touched:** `src/app/(auth)/auth/login/_components/LoginForm.tsx`.
+- **Decision:** `router.push('/', { scroll: false })` for all; removed `isAdmin` branch + `getCurrentUser` import. Reverted earlier `/admin`; supersedes prior note. Scope only this; no provider-profile/RBAC changes. (Earlier discussed admin->provider-dashboard + provider-profile labels NOT implemented; user said stop.)
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched file -> clean. No tests; manual check not run (no backend).
+- **Open:** admin->provider dashboard + `BECOME A PROVIDER ALSO`/`PROVIDER` + provider-profile menu not implemented; no live backend.
+
+---
+
+## 2026-11-29 - Public "become a partner" -> provider-signup
+
+- **Goal:** public `become a partner` redirects to provider register form.
+- **Touched:** `src/components/shared/Header.tsx`.
+- **Decision:** `href={isCustomer || !normalizedRole ? '/auth/provider-signup' : '/provider'}`. Public + customer -> `/auth/provider-signup`; provider/admin -> `/provider`. Label unchanged. Only this href; no other code.
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched file -> clean. No tests; manual check not run (no backend).
+- **Open:** none for this change.

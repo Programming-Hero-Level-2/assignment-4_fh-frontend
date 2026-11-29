@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ShoppingCart,
   User,
@@ -22,12 +23,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Logo } from '@/components/shared/Logo';
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { Container } from '@/components/shared/Container';
 import { useCart } from '@/store/cart-context';
+import { getProfile } from '@/services/profile';
+import { logout } from '@/services/auth';
 
-export function Header() {
+export function Header({ role }: { role?: string | null }) {
+  const router = useRouter();
   const { totalItems, toggleCart } = useCart();
   const { isFiltering, search, handleSearchChange } =
     useHomeFilterQueryParams();
@@ -48,6 +53,44 @@ export function Header() {
     setLocalSearch('');
     handleSearchChange('');
   };
+
+  const handleLogout = async () => {
+    await logout();
+    setProfile(null);
+    router.push('/');
+    router.refresh();
+  };
+
+  const normalizedRole = role?.toLowerCase() ?? null;
+  const isAdmin = normalizedRole === 'admin';
+  const isProvider = normalizedRole === 'provider';
+  const isCustomer = normalizedRole === 'customer';
+
+  const [profile, setProfile] = useState<{
+    name: string;
+    email: string;
+  } | null>(null);
+  const [isProfileLoading, setIsProfileLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getProfile()
+      .then((result) => {
+        if (cancelled) return;
+        setProfile(result ? { name: result.name, email: result.email } : null);
+      })
+      .catch(() => {
+        if (!cancelled) setProfile(null);
+      })
+      .finally(() => {
+        if (!cancelled) setIsProfileLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur-md supports-backdrop-filter:bg-background/60 transition-colors">
@@ -92,20 +135,31 @@ export function Header() {
               className="hidden sm:flex gap-1.5 items-center text-muted-foreground hover:text-foreground"
               asChild
             >
-              <Link href="/provider">
+              <Link
+                className="border border-primary"
+                href={
+                  isCustomer || !normalizedRole
+                    ? '/auth/provider-signup'
+                    : '/provider'
+                }
+              >
                 <UtensilsCrossed className="h-4 w-4" />
-                <span className="text-xs font-medium">Partner</span>
+                <span className="text-xs font-medium">
+                  {isCustomer || !normalizedRole ? 'BECOME A PARTNER' : 'PARTNER'}
+                </span>
               </Link>
             </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              className="hidden md:inline-flex"
-              asChild
-            >
-              <Link href="/provider?createProfile=1">Test Provider Setup</Link>
-            </Button>
+            {(isAdmin || isProvider) && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="hidden md:inline-flex"
+                asChild
+              >
+                <Link href={isAdmin ? '/admin' : '/provider'}>Dashboard</Link>
+              </Button>
+            )}
 
             {/* Cart */}
             <Button
@@ -123,51 +177,73 @@ export function Header() {
               )}
             </Button>
 
-            {/* Profile Dropdown */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className="h-9 gap-1.5 px-2 rounded-full"
-                  aria-label="User menu"
-                >
-                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <User className="h-3.5 w-3.5" />
-                  </div>
-                  <ChevronDown className="h-3 w-3 text-muted-foreground hidden sm:block" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <div className="px-2 py-1.5">
-                  <p className="text-sm font-medium">Alice Johnson</p>
-                  <p className="text-xs text-muted-foreground">
-                    alice@example.com
-                  </p>
-                </div>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href="/profile">My Profile</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/orders">My Orders</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/provider">Provider Dashboard</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/admin">Admin Dashboard</Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link
-                    href="/auth/login"
-                    className="text-destructive focus:text-destructive"
+            {/* Profile Dropdown / Login */}
+            {normalizedRole ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="h-9 gap-1.5 px-2 rounded-full"
+                    aria-label="User menu"
                   >
-                    Sign Out
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-primary">
+                      <User className="h-3.5 w-3.5" />
+                    </div>
+                    <ChevronDown className="h-3 w-3 text-muted-foreground hidden sm:block" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <div className="px-2 py-1.5">
+                    {isProfileLoading ? (
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-4 w-24" />
+                        <Skeleton className="h-3 w-32" />
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-sm font-medium">
+                          {profile?.name ?? ''}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {profile?.email ?? ''}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link href="/profile">My Profile</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/orders">My Orders</Link>
+                  </DropdownMenuItem>
+                  {isProvider && (
+                    <DropdownMenuItem asChild>
+                      <Link href="/provider">Provider Dashboard</Link>
+                    </DropdownMenuItem>
+                  )}
+                  {isAdmin && (
+                    <DropdownMenuItem asChild>
+                      <Link href="/admin">Admin Dashboard</Link>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="text-destructive focus:text-destructive"
+                    >
+                      Sign Out
+                    </button>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/auth/login">Login</Link>
+              </Button>
+            )}
           </div>
         </div>
 

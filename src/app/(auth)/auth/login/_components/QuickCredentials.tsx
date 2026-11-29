@@ -14,13 +14,13 @@ interface Credential {
 const CREDENTIALS: Credential[] = [
   {
     role: 'Customer',
-    email: 'john.carter@example.com',
+    email: 'john.customer@example.com',
     password: 'Pass@1234',
   },
   {
     role: 'Provider',
-    email: 'stev@gmail.com',
-    password: 'pass1234',
+    email: 'steve.provider@example.com',
+    password: 'Pass@1234',
   },
   {
     role: 'Admin',
