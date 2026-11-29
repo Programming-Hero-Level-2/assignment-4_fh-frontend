@@ -1,3 +1,4 @@
+'use server';
 import { CuisineListResponse, CuisineStatus } from '@/types/cuisine';
 import { buildUrlWithQuery } from '@/utils/url';
 
@@ -26,7 +27,6 @@ export const getCuisines = async ({
     );
 
     const response = await fetch(url);
-
     if (!response.ok) {
       // throw new Error('Failed to fetch cuisines');
       return {
@@ -65,7 +65,7 @@ export const createCuisine = async (data: {
 }) => {
   try {
     const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/cuisines`,
+      `${process.env.NEXT_PUBLIC_BASE_URL ?? ''}/cuisines`,
       {
         method: 'POST',
         headers: {

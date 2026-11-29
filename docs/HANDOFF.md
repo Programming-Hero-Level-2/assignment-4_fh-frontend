@@ -720,3 +720,13 @@ Entry format:
 - **Decision:** remove `console.log` lines only; keep `console.error`. `catch (error) { console.log(error); ... }` -> `catch { ... }`; removed now-unused `slug`. No behavior change.
 - **Verification:** `console.log` count 0 under `src`. `npx.cmd tsc --noEmit` -> 0. `npm.cmd run lint` -> 3 errors / 16 warnings (baseline). No tests.
 - **Open:** `console.error` in error handlers remains.
+
+---
+
+## 2026-11-29 - Fix `//cuisines` CORS/308 + `/admin/settings` 404 + leftover console.log
+
+- **Root cause:** prod `NEXT_PUBLIC_BASE_URL` trailing slash + `${BASE}/cuisines` => `api/v1//cuisines`; backend `308` w/o `Access-Control-Allow-Origin` -> CORS `ERR_FAILED`. `/admin/settings` nav linked, no `src/app/admin/settings/page.tsx`. Leftover `console.log` in `services/cuisine` + `services/meal-category`.
+- **Touched:** `src/services/cuisine/index.ts`, `src/services/meal-category/index.ts`, `src/app/admin/_components/AdminLayoutClient.tsx`.
+- **Decision:** strip trailing slashes `(process.env.NEXT_PUBLIC_BASE_URL ?? '').replace(/\/+$/, '')`; remove `console.log`; drop `/admin/settings` nav + `Settings`. Backend CORS/origin + no `308` on `//` still required server-side; production env should set `NEXT_PUBLIC_BASE_URL` w/o trailing slash. `.env` not read/printed.
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npm.cmd run lint` -> 3/16 baseline. `npm.cmd run build` -> exit 0; `/admin/settings` route gone. No live backend.
+- **Open:** production env + backend CORS not verifiable here; not applied to other services' `${BASE}` (scope).

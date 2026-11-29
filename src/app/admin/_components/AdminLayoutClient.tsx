@@ -7,7 +7,6 @@ import {
   Users,
   ShoppingBag,
   Tag,
-  Settings,
   Bell,
   ChevronRight,
   Store,
@@ -40,7 +39,6 @@ const navItems = [
   { href: '/admin/orders', label: 'Orders', icon: ShoppingBag, badge: '12' },
   { href: '/admin/restaurants', label: 'Restaurants', icon: Store },
   { href: '/admin/cuisines', label: 'Cuisines', icon: Tag },
-  { href: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
 function AdminSidebarContent() {

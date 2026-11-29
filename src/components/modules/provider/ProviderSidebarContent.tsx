@@ -20,7 +20,6 @@ import { cn } from '@/lib/utils';
 import {
   ChevronLeft,
   LayoutDashboard,
-  Settings,
   ShoppingBag,
   Tag,
   User,
@@ -101,21 +100,6 @@ export const ProviderSidebarContent = ({
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <Link href="/provider/settings" onClick={closeOnMobile}>
-                    <Settings className="h-4 w-4" />
-                    <span>Settings</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter className="border-t p-3 space-y-2">
@@ -124,7 +108,9 @@ export const ProviderSidebarContent = ({
             {displayName}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold truncate">{provider?.name || 'The Burger Co.'}</p>
+            <p className="text-xs font-semibold truncate">
+              {provider?.name || 'The Burger Co.'}
+            </p>
             <p className="text-[11px] text-muted-foreground truncate">
               {provider?.email || 'carol@example.com'}
             </p>
