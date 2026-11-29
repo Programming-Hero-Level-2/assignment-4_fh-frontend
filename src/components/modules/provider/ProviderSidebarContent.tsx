@@ -30,7 +30,7 @@ import { usePathname } from 'next/navigation';
 
 const navItems = [
   { href: '/provider', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/provider/orders', label: 'Orders', icon: ShoppingBag, badge: '3' },
+  { href: '/provider/orders', label: 'Orders', icon: ShoppingBag },
   { href: '/provider/meals', label: 'Meals', icon: UtensilsCrossed },
   { href: '/provider/categories', label: 'Categories', icon: Tag },
   { href: '/provider/profile', label: 'Profile', icon: User },
@@ -38,8 +38,10 @@ const navItems = [
 
 export const ProviderSidebarContent = ({
   provider,
+  orderCount = 0,
 }: {
   provider?: { name?: string; email?: string };
+  orderCount?: number;
 }) => {
   const pathname = usePathname();
   const { setOpenMobile, isMobile } = useSidebar();
@@ -63,7 +65,9 @@ export const ProviderSidebarContent = ({
           <SidebarGroupLabel>Main Menu</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map(({ href, label, icon: Icon, badge }) => {
+              {navItems.map(({ href, label, icon: Icon }) => {
+                const badge =
+                  href === '/provider/orders' ? orderCount : undefined;
                 const isActive =
                   href === '/provider'
                     ? pathname === '/provider'
@@ -83,7 +87,7 @@ export const ProviderSidebarContent = ({
                         <span>{label}</span>
                       </Link>
                     </SidebarMenuButton>
-                    {badge && (
+                    {badge !== undefined && (
                       <SidebarMenuBadge
                         className={cn(
                           isActive

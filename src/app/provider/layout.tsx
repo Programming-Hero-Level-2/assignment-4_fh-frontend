@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/sidebar';
 import { getCurrentUser } from '@/services/auth';
 import { getProvider } from '@/services/provider';
+import { getProviderOrders } from '@/services/order';
 import { Bell } from 'lucide-react';
 import { redirect } from 'next/navigation';
 
@@ -31,10 +32,18 @@ export const ProviderLayout = async ({children}: {
     return <ProviderProfileGet />;
   }
 
+  const orders = await getProviderOrders({ page: 1, pageSize: 1 });
+  const orderCount = orders.success
+    ? (orders.pagination?.totalItems ?? orders.data.length)
+    : 0;
+
   return (
     <SidebarProvider>
       <Sidebar variant="inset" collapsible="offcanvas">
-        <ProviderSidebarContent provider={provider ?? undefined} />
+        <ProviderSidebarContent
+          provider={provider ?? undefined}
+          orderCount={orderCount}
+        />
       </Sidebar>
 
       <SidebarInset className="flex flex-col overflow-hidden">

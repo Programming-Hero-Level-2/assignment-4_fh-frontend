@@ -730,3 +730,13 @@ Entry format:
 - **Decision:** strip trailing slashes `(process.env.NEXT_PUBLIC_BASE_URL ?? '').replace(/\/+$/, '')`; remove `console.log`; drop `/admin/settings` nav + `Settings`. Backend CORS/origin + no `308` on `//` still required server-side; production env should set `NEXT_PUBLIC_BASE_URL` w/o trailing slash. `.env` not read/printed.
 - **Verification:** `npx.cmd tsc --noEmit` -> 0. `npm.cmd run lint` -> 3/16 baseline. `npm.cmd run build` -> exit 0; `/admin/settings` route gone. No live backend.
 - **Open:** production env + backend CORS not verifiable here; not applied to other services' `${BASE}` (scope).
+
+---
+
+## 2026-11-29 - Provider sidebar Orders badge dynamic
+
+- **Goal:** replace static `badge: '3'` on provider Orders menu with dynamic order count.
+- **Touched:** `src/components/modules/provider/ProviderSidebarContent.tsx`, `src/app/provider/layout.tsx`.
+- **Decision:** `getProviderOrders({page:1,pageSize:1})`; `orderCount = orders.success ? (orders.pagination?.totalItems ?? orders.data.length) : 0`; prop `orderCount` (default 0); Orders `badge=orderCount`, `badge !== undefined`. Removed static `badge`. No restyle. Server `provider/layout` fetches + passes. 
+- **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched -> clean. `npm run lint` 3/16 baseline. No backend.
+- **Open:** `pageSize:1` only for `totalItems`; count = global `pagination.totalItems` (not status-filtered); no live backend.
