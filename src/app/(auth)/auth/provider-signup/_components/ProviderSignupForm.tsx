@@ -55,8 +55,7 @@ export const ProviderSignupForm = () => {
         );
         router.push('/auth/login', { scroll: false });
       }
-    } catch (error) {
-      console.log(error);
+    } catch {
       toast.error('Registration failed. Please try again.');
     } finally {
       setIsLoading(false);

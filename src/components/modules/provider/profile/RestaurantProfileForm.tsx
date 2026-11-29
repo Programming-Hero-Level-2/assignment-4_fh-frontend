@@ -114,7 +114,6 @@ export function RestaurantProfileForm() {
       toast.error('Provider ID missing. Please refresh and try again.');
       return;
     }
-    console.log('Submitting updated profile data:', data);
     try {
       await updateProvider(providerId, toProviderPayload(data));
 

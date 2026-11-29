@@ -25,7 +25,6 @@ export const getCuisines = async ({
       } as CuisineQueryParams,
     );
 
-    console.log('Constructed URL for fetching cuisines:', url);
     const response = await fetch(url);
 
     if (!response.ok) {

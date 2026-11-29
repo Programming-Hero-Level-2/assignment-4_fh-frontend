@@ -36,8 +36,7 @@ export function ChangePasswordSection() {
         toast.success('Password changed successfully!');
         form.reset();
       }
-    } catch (error) {
-      console.log('Error changing password:', error);
+    } catch {
       toast.error('Failed to change password. Please try again.');
     } finally {
       setIsLoading(false);

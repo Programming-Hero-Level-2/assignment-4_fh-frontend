@@ -66,10 +66,8 @@ export const getRestaurants = async (
     ...params.pagination,
     ...params.sort,
   };
-  console.log('Fetching restaurants with params:', queryParams);
   try {
     const url = buildUrlWithQuery(`${API_BASE_URL}/restaurants`, queryParams);
-    console.log('Constructed URL for fetching restaurants:', url);
 
     const response = await fetch(url, {
       method: 'GET',
@@ -78,12 +76,10 @@ export const getRestaurants = async (
       },
     });
 
-    console.log('Raw response from fetch:', response);
     if (!response.ok) {
       throw new Error('Failed to fetch restaurants');
     }
     const data = await response.json();
-    console.log('Parsed restaurant data:', data);
     return data.data;
   } catch (error) {
     console.error('Error fetching restaurants:', error);
@@ -99,8 +95,6 @@ export const getFeaturedRestaurants = async (
       `${API_BASE_URL}/restaurants/featured`,
       params,
     );
-    console.log('Constructed URL for fetching featured restaurants:', url);
-
     const response = await fetch(url, {
       method: 'GET',
       headers: {
@@ -108,12 +102,10 @@ export const getFeaturedRestaurants = async (
       },
     });
 
-    console.log('Raw response from fetch (featured):', response);
     if (!response.ok) {
       throw new Error('Failed to fetch featured restaurants');
     }
     const data = await response.json();
-    console.log('Parsed featured restaurant data:', data);
     return data.data;
   } catch (error) {
     console.error('Error fetching featured restaurants:', error);
@@ -137,7 +129,6 @@ export const getRestaurantById = async (id: string) => {
 export const getProvider = async (): Promise<ProviderProfile | null> => {
   try {
     const accessToken = await getAccessToken();
-    console.log('Access token in getProvider:', accessToken);
 
     const response = await fetch(`${API_BASE_URL}/restaurants/provider`, {
       method: 'GET',
@@ -148,7 +139,6 @@ export const getProvider = async (): Promise<ProviderProfile | null> => {
 
     if (!response.ok) {
       if (response.status === 404) {
-        console.log('No provider profile found for the user.');
         return null;
       } else {
         throw new Error('Failed to fetch provider profile');
@@ -156,7 +146,6 @@ export const getProvider = async (): Promise<ProviderProfile | null> => {
     }
 
     const rawData = (await response.json()) as unknown;
-    console.log('Fetched provider data:', rawData);
 
     if (rawData && typeof rawData === 'object') {
       const payload = rawData as {

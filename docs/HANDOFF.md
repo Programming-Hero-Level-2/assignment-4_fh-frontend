@@ -710,3 +710,13 @@ Entry format:
 - **Decision:** `href={isCustomer || !normalizedRole ? '/auth/provider-signup' : '/provider'}`. Public + customer -> `/auth/provider-signup`; provider/admin -> `/provider`. Label unchanged. Only this href; no other code.
 - **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched file -> clean. No tests; manual check not run (no backend).
 - **Open:** none for this change.
+
+---
+
+## 2026-11-29 - Remove unnecessary console.log
+
+- **Goal:** strip `console.log` noise across `src`.
+- **Touched:** `LoginForm`, `ProviderSignupForm`, `RegisterForm`, `change-password-section`, `RestaurantCard`, `RestaurantMealsSection`, `RestaurantProfileForm`, `(customer)/restaurants/[id]/[slug]/page.tsx`, `provider/meals/page.tsx`, `provider/layout.tsx`, `services/{cuisine,meal,meal-category,provider}/index.ts`.
+- **Decision:** remove `console.log` lines only; keep `console.error`. `catch (error) { console.log(error); ... }` -> `catch { ... }`; removed now-unused `slug`. No behavior change.
+- **Verification:** `console.log` count 0 under `src`. `npx.cmd tsc --noEmit` -> 0. `npm.cmd run lint` -> 3 errors / 16 warnings (baseline). No tests.
+- **Open:** `console.error` in error handlers remains.

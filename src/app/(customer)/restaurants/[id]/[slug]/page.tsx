@@ -30,22 +30,15 @@ type RestaurantResponse = {
 };
 
 const RestaurantPage = async ({ params }: PageProps) => {
-  const { id, slug } = await params;
-  console.log('--------------------------------------------------');
-  console.log('Fetching restaurant details for ID:', id);
-  console.log('Received slug:', slug);
+  const { id } = await params;
   const restaurantResponse = await getRestaurantById(id);
-  console.log('Fetched restaurant details:', restaurantResponse);
   const mealsData = await getMealsByRestaurant(id);
-  console.log('Fetched meals for restaurant:', mealsData);
-  console.log('--------------------------------------------------');
   // const [restaurantResponse, meals] = await Promise.all([
   //   getRestaurantById(id),
   //   getMealsByRestaurant(id),
   // ]);
 
   const restaurant = restaurantResponse as RestaurantResponse | null;
-  console.log('Fetched restaurant details: [BOTTOM]', restaurant);
   // if (!restaurant) notFound();
 
   // const canonicalSlug = getRestaurantSlug({

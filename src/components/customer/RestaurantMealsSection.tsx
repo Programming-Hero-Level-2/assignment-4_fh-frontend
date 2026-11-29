@@ -50,7 +50,6 @@ export function RestaurantMealsSection({
 
   const [activeCategory, setActiveCategory] = useState(menuCategories[0] ?? '');
   const { totalItems, toggleCart } = useCart();
-console.log('RESTAURANT MEALS:>>', meals, items);
   const filteredItems = activeCategory
     ? items?.filter((item) => item.category === activeCategory)
     : items;

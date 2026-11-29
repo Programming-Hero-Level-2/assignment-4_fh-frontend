@@ -57,8 +57,7 @@ export const LoginForm = () => {
         // Admins land on home, not `/admin`; `Dashboard` opens `/admin`.
         router.push('/', { scroll: false });
       }
-    } catch (error) {
-      console.log(error);
+    } catch {
       toast.error('Login failed. Please check your credentials and try again.');
     } finally {
       setIsLoading(false);

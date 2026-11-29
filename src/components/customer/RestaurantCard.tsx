@@ -27,7 +27,6 @@ interface RestaurantCardProps {
 }
 
 export function RestaurantCard({ restaurant }: RestaurantCardProps) {
-  console.log('Rendering RestaurantCard for:', restaurant);
   return (
     <Link
       href={buildRestaurantDetailsPath({

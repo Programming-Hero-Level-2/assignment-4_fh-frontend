@@ -122,7 +122,6 @@ export const getProviderMeals = async (
   });
 
   if (!response.ok) {
-    console.log('Failed to fetch provider meals');
     return {
       code: response.status,
       success: false,
@@ -240,6 +239,5 @@ export const updateMealAvailability = async (
     throw new Error(errorData?.message || 'Failed to update meal availability');
   }
   const data = (await response.json()) as MealApiSingleEnvelope;
-  console.log('Updated meal availability:', data.data);
   return mapProviderMeal(data.data);
 };

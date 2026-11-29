@@ -36,7 +36,6 @@ export const getMealCategories = async ({
     });
 
     if (!response.ok) {
-      console.log('Failed to fetch meal categories');
       return {
         code: response.status,
         success: false,

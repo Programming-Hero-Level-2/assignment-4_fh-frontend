@@ -27,8 +27,6 @@ export const ProviderLayout = async ({children}: {
 
   const provider = await getProvider();
 
-  console.log('Provider data in layout:', provider);
-
   if (!provider) {
     return <ProviderProfileGet />;
   }
