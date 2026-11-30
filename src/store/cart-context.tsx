@@ -7,6 +7,7 @@ import React, {
   useCallback,
   useMemo,
   useEffect,
+  useState,
 } from 'react';
 import type { Cart, CartItem, MenuItem } from '@/types';
 import { getCartPriceBreakdown } from '@/lib/pricing';
@@ -95,6 +96,7 @@ type CartAction =
   | { type: 'REMOVE_ITEM'; payload: { itemId: string } }
   | { type: 'UPDATE_QUANTITY'; payload: { itemId: string; quantity: number } }
   | { type: 'CLEAR_CART' }
+  | { type: 'HYDRATE_CART'; payload: Cart }
   | { type: 'CONFIRM_CLEAR_AND_ADD' }
   | {
       type: 'SET_PENDING_ITEM';
@@ -175,6 +177,9 @@ function cartReducer(state: CartState, action: CartAction): CartState {
     case 'CLEAR_CART':
       return { ...state, cart: initialCart, pendingItem: null };
 
+    case 'HYDRATE_CART':
+      return { ...state, cart: action.payload };
+
     case 'CONFIRM_CLEAR_AND_ADD': {
       if (!state.pendingItem) return state;
       const { menuItem, restaurantId, restaurantName } = state.pendingItem;
@@ -236,11 +241,8 @@ const CartContext = createContext<CartContextValue | null>(null);
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(
-    cartReducer,
-    undefined,
-    initializeCartState,
-  );
+  const [state, dispatch] = useReducer(cartReducer, initialState);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   const addItem = useCallback(
     (
@@ -295,6 +297,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
+    const storedState = initializeCartState();
+
+    if (storedState.cart.items.length > 0) {
+      dispatch({ type: 'HYDRATE_CART', payload: storedState.cart });
+    }
+
+    setIsHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+
     try {
       if (state.cart.items.length === 0) {
         window.localStorage.removeItem(CART_STORAGE_KEY);
@@ -305,7 +319,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore storage errors so cart interaction still works.
     }
-  }, [state.cart]);
+  }, [isHydrated, state.cart]);
 
   const value = useMemo<CartContextValue>(
     () => ({
