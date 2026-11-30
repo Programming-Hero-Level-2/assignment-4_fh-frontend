@@ -2,7 +2,11 @@
 
 import { getAccessToken } from './auth';
 import { getAuthHeaders } from '@/utils/header';
-import type { CheckoutPayload, CheckoutResponse } from '@/types/order';
+import type {
+  CheckoutPayload,
+  CheckoutResponse,
+  OrderDetails,
+} from '@/types/order';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_BASE_URL;
 
@@ -67,15 +71,23 @@ export const checkoutAction = async (
       throw new Error(data?.message ?? 'Checkout failed');
     }
 
+    const apiData = data?.data as
+      | { order?: OrderDetails }
+      | OrderDetails
+      | null;
+    const order =
+      (apiData as { order?: OrderDetails } | null)?.order ??
+      (apiData as OrderDetails | null);
+
+    if (!order?.id) {
+      throw new Error('Checkout succeeded but no order id was returned');
+    }
+
     return {
       code: data?.code ?? response.status,
       success: data?.success ?? true,
       message: data?.message ?? 'Checkout successful',
-      data:
-        data?.data ??
-        ({
-          order: payload as unknown as CheckoutResponse['data']['order'],
-        } as CheckoutResponse['data']),
+      data: { order },
     };
   } catch (error) {
     console.error('Error completing checkout:', error);

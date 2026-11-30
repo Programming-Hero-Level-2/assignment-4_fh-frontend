@@ -771,3 +771,11 @@ Entry format:
 - **Decision:** `recentOrders.length===0` -> `<tr><td colSpan={6} ...>No orders placed yet.</td></tr>`; 6 = header cols. Shows initial + on error (no skeleton). No restyle.
 - **Verification:** `npx.cmd tsc --noEmit` -> 0. `npx.cmd eslint` touched -> clean. No backend.
 - **Open:** also shown during initial load / on fetch error.
+
+## 2026-11-30 — Fix undefined order id after checkout
+
+- **Goal:** order placed successfully but `response.data.order.id` undefined; make minimal readable checkout fix.
+- **Touched:** `src/services/checkout.service.ts`.
+- **Decision:** `checkoutAction` no longer fabricates `order` from `CheckoutPayload`. It normalizes backend `data.data` to `order = data.data.order ?? data.data`, requires `order.id`, and returns `data: { order }`. `CheckoutPageClient` can safely read `response.data.order.id`. Keeps conventions/no-store/auth/try-catch. No UI changes.
+- **Verification:** `npx.cmd tsc --noEmit` → 0. `npx.cmd eslint src/services/checkout.service.ts` → clean. No tests; manual backend not run.
+- **Open:** Backend `CheckoutResponse` type still assumes full `OrderDetails`; runtime checks only `id`. Confirm exact `/checkout|/orders/checkout|/orders` response wrapper if needed.
