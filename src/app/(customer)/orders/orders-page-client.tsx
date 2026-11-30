@@ -8,6 +8,7 @@ import { Clock3, Eye, ShoppingBag, UtensilsCrossed } from 'lucide-react';
 import { Pagination } from '@/components/customer/Pagination';
 import { OrderDetailsModal } from '@/components/customer/OrderDetailsModal';
 import { Container } from '@/components/shared/Container';
+import { AppModal } from '@/components/shared/AppModal';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -82,6 +83,7 @@ type OrdersPageClientProps = {
   currentPage: number;
   selectedOrder: Order | null;
   pagination: PaginationType;
+  loginRequired?: boolean;
 };
 
 export function OrdersPageClient({
@@ -90,6 +92,7 @@ export function OrdersPageClient({
   currentPage,
   selectedOrder: initialSelectedOrder,
   pagination,
+  loginRequired = false,
 }: OrdersPageClientProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -100,6 +103,7 @@ export function OrdersPageClient({
   const [isDetailsOpen, setIsDetailsOpen] = useState(
     Boolean(initialSelectedOrder),
   );
+  const [isLoginRequired, setIsLoginRequired] = useState(loginRequired);
 
   const totalPages = Math.max(1, pagination.totalPages);
   const hasOrders = orders.length > 0;
@@ -318,6 +322,27 @@ export function OrdersPageClient({
         open={isDetailsOpen}
         onOpenChange={setIsDetailsOpen}
         order={selectedOrder}
+      />
+
+      <AppModal
+        open={isLoginRequired}
+        onClose={() => setIsLoginRequired(false)}
+        title="Login required"
+        description="Please log in first to view your orders."
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsLoginRequired(false)}
+            >
+              Cancel
+            </Button>
+            <Button asChild>
+              <Link href="/auth/login">Login</Link>
+            </Button>
+          </>
+        }
       />
     </Container>
   );

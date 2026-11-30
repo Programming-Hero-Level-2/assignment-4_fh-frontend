@@ -1,4 +1,5 @@
 import { OrdersPageClient } from './orders-page-client';
+import { getCurrentUser } from '@/services/auth';
 import { getMyOrders } from '@/services/order';
 import type { PaginationType } from '@/types';
 
@@ -19,9 +20,32 @@ const parsePositiveNumber = (value: string | undefined, fallback: number) => {
   return parsed;
 };
 
+const emptyPagination = (requestedPage: number): PaginationType => ({
+  currentPage: requestedPage,
+  totalPages: 1,
+  totalItems: 0,
+  next: null,
+  prev: null,
+});
+
 export default async function OrdersPage({ searchParams }: OrdersPageProps) {
   const resolvedSearchParams = await searchParams;
   const requestedPage = parsePositiveNumber(resolvedSearchParams?.page, 1);
+  const currentUser = await getCurrentUser().catch(() => null);
+
+  if (!currentUser) {
+    return (
+      <OrdersPageClient
+        orders={[]}
+        error={null}
+        currentPage={1}
+        selectedOrder={null}
+        pagination={emptyPagination(1)}
+        loginRequired
+      />
+    );
+  }
+
   const response = await getMyOrders({ page: requestedPage, pageSize: 10 });
   const orders = response.success ? response.data : [];
   const pagination: PaginationType = response.pagination ?? {

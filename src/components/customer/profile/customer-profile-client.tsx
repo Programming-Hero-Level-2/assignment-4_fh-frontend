@@ -1,11 +1,14 @@
 'use client';
 
 import { Container } from '@/components/shared/Container';
+import { AppModal } from '@/components/shared/AppModal';
 import { Button } from '@/components/ui/button';
 import type { Profile, ProfileFormValues } from '@/types/profile';
 import { Pencil, User } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { logout } from '@/services/auth';
 import { ChangePasswordSection } from './change-password-section';
 import { EditProfileDialog } from './edit-profile-dialog';
 import { ProfileDetailsCard } from './profile-details-card';
@@ -14,11 +17,13 @@ import { ProfileIdentityCard } from './profile-identity-card';
 type CustomerProfileClientProps = {
   profile?: Profile | null;
   currentUserEmail?: string;
+  loginRequired?: boolean;
 };
 
 export function CustomerProfileClient({
   profile,
   currentUserEmail,
+  loginRequired = false,
 }: CustomerProfileClientProps) {
   const router = useRouter();
 
@@ -31,6 +36,13 @@ export function CustomerProfileClient({
   };
 
   const [editOpen, setEditOpen] = useState(false);
+  const [isLoginRequired, setIsLoginRequired] = useState(loginRequired);
+
+  useEffect(() => {
+    if (!loginRequired) return;
+
+    void logout().finally(() => router.refresh());
+  }, [loginRequired, router]);
 
   return (
     <Container className="py-8 max-w-5xl">
@@ -82,6 +94,27 @@ export function CustomerProfileClient({
           <ChangePasswordSection />
         </div>
       </div>
+
+      <AppModal
+        open={isLoginRequired}
+        onClose={() => setIsLoginRequired(false)}
+        title="Login required"
+        description="Please log in first to access your profile."
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsLoginRequired(false)}
+            >
+              Cancel
+            </Button>
+            <Button asChild>
+              <Link href="/auth/login">Login</Link>
+            </Button>
+          </>
+        }
+      />
     </Container>
   );
 }

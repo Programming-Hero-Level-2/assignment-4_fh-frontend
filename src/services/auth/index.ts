@@ -12,6 +12,7 @@ export type CurrentUserPayload = {
   userId: string;
   role: string;
   email?: string;
+  exp?: number;
 };
 
 export const registerUser = async (data: Omit<RegisterFormType, 'terms'>) => {
@@ -97,7 +98,17 @@ export async function getCurrentUser(): Promise<CurrentUserPayload | null> {
   const token = await getAccessToken();
   if (!token) return null;
 
-  return jwtDecode<CurrentUserPayload>(token);
+  try {
+    const user = jwtDecode<CurrentUserPayload>(token);
+
+    if (user.exp !== undefined && user.exp * 1000 <= Date.now()) {
+      return null;
+    }
+
+    return user;
+  } catch {
+    return null;
+  }
 }
 
 export const setAccessToken = async (token: string) => {
