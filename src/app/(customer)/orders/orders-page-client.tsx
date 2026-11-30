@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Clock3, Eye, ShoppingBag, UtensilsCrossed } from 'lucide-react';
@@ -10,6 +10,7 @@ import { OrderDetailsModal } from '@/components/customer/OrderDetailsModal';
 import { Container } from '@/components/shared/Container';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -93,6 +94,7 @@ export function OrdersPageClient({
 }: OrdersPageClientProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const [isPageChanging, startTransition] = useTransition();
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(
     initialSelectedOrder,
   );
@@ -127,8 +129,10 @@ export function OrdersPageClient({
       params.set('page', String(normalizedPage));
     }
 
-    router.replace(params.toString() ? `${pathname}?${params}` : pathname, {
-      scroll: false,
+    startTransition(() => {
+      router.replace(params.toString() ? `${pathname}?${params}` : pathname, {
+        scroll: false,
+      });
     });
   };
 
@@ -151,7 +155,52 @@ export function OrdersPageClient({
         </Button>
       </div>
 
-      {!hasOrders ? (
+      {isPageChanging ? (
+        <div
+          className="overflow-hidden rounded-2xl border bg-card shadow-sm"
+          role="status"
+          aria-label="Loading orders"
+          aria-busy="true"
+        >
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-b bg-muted/40">
+                  <TableHead>Order ID</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Total Amount</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <TableRow key={index}>
+                    <TableCell>
+                      <div className="flex flex-col gap-1.5">
+                        <Skeleton className="h-3.5 w-24" />
+                        <Skeleton className="h-3 w-28" />
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-3.5 w-24" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-4 w-14" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Skeleton className="ml-auto h-7 w-20 rounded-lg" />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      ) : !hasOrders ? (
         <div className="flex flex-col items-center gap-4 rounded-2xl border bg-card py-24 text-center shadow-sm">
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
             <ShoppingBag className="h-8 w-8 text-muted-foreground" />
@@ -259,6 +308,7 @@ export function OrdersPageClient({
                 currentPage={pagination.currentPage}
                 totalPages={totalPages}
                 onPageChange={handlePageChange}
+                disabled={isPageChanging}
               />
             </div>
           )}

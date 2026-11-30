@@ -3,10 +3,10 @@ import { getMyOrders } from '@/services/order';
 import type { PaginationType } from '@/types';
 
 type OrdersPageProps = {
-  searchParams?: {
+  searchParams?: Promise<{
     page?: string;
     orderId?: string;
-  };
+  }>;
 };
 
 const parsePositiveNumber = (value: string | undefined, fallback: number) => {
@@ -20,7 +20,8 @@ const parsePositiveNumber = (value: string | undefined, fallback: number) => {
 };
 
 export default async function OrdersPage({ searchParams }: OrdersPageProps) {
-  const requestedPage = parsePositiveNumber(searchParams?.page, 1);
+  const resolvedSearchParams = await searchParams;
+  const requestedPage = parsePositiveNumber(resolvedSearchParams?.page, 1);
   const response = await getMyOrders({ page: requestedPage, pageSize: 10 });
   const orders = response.success ? response.data : [];
   const pagination: PaginationType = response.pagination ?? {
@@ -33,7 +34,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
 
   const currentPage = Math.min(requestedPage, pagination.totalPages);
   const selectedOrder =
-    orders.find((order) => order.id === searchParams?.orderId) ?? null;
+    orders.find((order) => order.id === resolvedSearchParams?.orderId) ?? null;
 
   return (
     <OrdersPageClient

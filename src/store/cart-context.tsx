@@ -7,7 +7,7 @@ import React, {
   useCallback,
   useMemo,
   useEffect,
-  useState,
+  useRef,
 } from 'react';
 import type { Cart, CartItem, MenuItem } from '@/types';
 import { getCartPriceBreakdown } from '@/lib/pricing';
@@ -242,7 +242,7 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, initialState);
-  const [isHydrated, setIsHydrated] = useState(false);
+  const isFirstSave = useRef(true);
 
   const addItem = useCallback(
     (
@@ -302,12 +302,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (storedState.cart.items.length > 0) {
       dispatch({ type: 'HYDRATE_CART', payload: storedState.cart });
     }
-
-    setIsHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (!isHydrated) return;
+    if (isFirstSave.current) {
+      isFirstSave.current = false;
+      return;
+    }
 
     try {
       if (state.cart.items.length === 0) {
@@ -319,7 +320,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore storage errors so cart interaction still works.
     }
-  }, [isHydrated, state.cart]);
+  }, [state.cart]);
 
   const value = useMemo<CartContextValue>(
     () => ({
