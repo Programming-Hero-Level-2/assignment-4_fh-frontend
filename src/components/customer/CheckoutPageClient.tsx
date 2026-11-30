@@ -7,6 +7,7 @@ import { ChevronLeft } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Container } from '@/components/shared/Container';
+import { AppModal } from '@/components/shared/AppModal';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useCart } from '@/store/cart-context';
@@ -17,6 +18,7 @@ import type {
   CheckoutSummaryItem,
 } from '@/types/order';
 import { checkoutAction } from '@/services/checkout.service';
+import { getCurrentUser } from '@/services/auth';
 import CheckoutEmptyState from './checkout/CheckoutEmptyState';
 import CheckoutAddressSection from './checkout/CheckoutAddressSection';
 import CheckoutPaymentMethod from './checkout/CheckoutPaymentMethod';
@@ -26,6 +28,13 @@ const formatAddressLabel = (address: Address) => {
   return [address.addressLine, address.area, address.city]
     .filter(Boolean)
     .join(', ');
+};
+
+const isAuthenticationError = (error: unknown): boolean => {
+  const message = error instanceof Error ? error.message : '';
+  return /unauthorized|no token|not authenticated|invalid token|session expired/i.test(
+    message,
+  );
 };
 
 export default function CheckoutPageClient({
@@ -41,6 +50,7 @@ export default function CheckoutPageClient({
   );
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [isSubmittingCheckout, setIsSubmittingCheckout] = useState(false);
+  const [isLoginRequired, setIsLoginRequired] = useState(false);
 
   const deliveryFee = cart.restaurantId ? cart.deliveryFee : 0;
   const total = originalSubtotal - discountTotal + deliveryFee;
@@ -90,6 +100,13 @@ export default function CheckoutPageClient({
     setCheckoutError(null);
 
     try {
+      const currentUser = await getCurrentUser();
+
+      if (!currentUser) {
+        setIsLoginRequired(true);
+        return;
+      }
+
       const response = await checkoutAction({
         restaurantId: cart.restaurantId,
         items: cart.items.map(({ menuItem, quantity }) => ({
@@ -112,6 +129,13 @@ export default function CheckoutPageClient({
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Checkout failed';
+
+      if (isAuthenticationError(error)) {
+        setIsLoginRequired(true);
+        setCheckoutError(null);
+        return;
+      }
+
       setCheckoutError(message);
       toast.error(message);
     } finally {
@@ -162,6 +186,7 @@ export default function CheckoutPageClient({
             onSetTempAddress={setTempAddress}
             onClearTempAddress={() => setTempAddress(null)}
             onClearCheckoutError={() => setCheckoutError(null)}
+            onLoginRequired={() => setIsLoginRequired(true)}
           />
 
           <CheckoutPaymentMethod />
@@ -183,6 +208,27 @@ export default function CheckoutPageClient({
           />
         </div>
       </div>
+
+      <AppModal
+        open={isLoginRequired}
+        onClose={() => setIsLoginRequired(false)}
+        title="Login required"
+        description="Please log in first to place your order."
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsLoginRequired(false)}
+            >
+              Cancel
+            </Button>
+            <Button asChild>
+              <Link href="/auth/login">Login</Link>
+            </Button>
+          </>
+        }
+      />
     </Container>
   );
 }

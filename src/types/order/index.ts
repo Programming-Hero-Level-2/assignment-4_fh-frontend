@@ -84,6 +84,7 @@ export type CheckoutAddressSectionProps = {
   onSetTempAddress: (address: Address) => void;
   onClearTempAddress: () => void;
   onClearCheckoutError: () => void;
+  onLoginRequired: () => void;
 };
 
 export type CheckoutSummaryItem = {

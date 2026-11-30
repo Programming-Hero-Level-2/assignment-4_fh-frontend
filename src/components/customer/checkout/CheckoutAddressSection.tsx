@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MapPin, Plus, X } from 'lucide-react';
@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import type { Address } from '@/types/address';
 import type { CheckoutAddressSectionProps } from '@/types/order';
+import { getCurrentUser } from '@/services/auth';
 
 const formatAddressLabel = (address: Address) =>
   [address.addressLine, address.area, address.city].filter(Boolean).join(', ');
@@ -30,7 +31,9 @@ export default function CheckoutAddressSection({
   onSetTempAddress,
   onClearTempAddress,
   onClearCheckoutError,
+  onLoginRequired,
 }: CheckoutAddressSectionProps) {
+  const router = useRouter();
   const [isAddressFormOpen, setIsAddressFormOpen] = useState(false);
 
   const addressForm = useForm<AddressFormValues>({
@@ -68,6 +71,21 @@ export default function CheckoutAddressSection({
     onClearTempAddress();
     onClearCheckoutError();
     toast.success('Temporary address removed');
+  }
+
+  async function handleGoToProfile() {
+    try {
+      const currentUser = await getCurrentUser();
+
+      if (!currentUser) {
+        onLoginRequired();
+        return;
+      }
+
+      router.push('/profile');
+    } catch {
+      onLoginRequired();
+    }
   }
 
   return (
@@ -153,8 +171,13 @@ export default function CheckoutAddressSection({
             Set your primary address in profile or use a one-time temporary
             address.
           </p>
-          <Button asChild variant="outline" className="rounded-xl">
-            <Link href="/profile">Go to Profile</Link>
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-xl"
+            onClick={handleGoToProfile}
+          >
+            Go to Profile
           </Button>
         </div>
       )}
