@@ -44,7 +44,6 @@ const statusLabels: Record<OrderStatus, string> = {
 const ORDERS_PER_PAGE = 10;
 
 const formatOrderId = (id: string) => `#${id.split('-')[1] ?? id}`;
-
 const formatMoney = (value: number | null | undefined): string =>
   Number(value ?? 0).toFixed(2);
 
